@@ -1,0 +1,610 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#f4f7fa">
+<title>AGX Engenharia | Gestão de Obras</title>
+
+<style>
+:root {
+  --primary:#38566b;
+  --primary-dark:#263e50;
+  --accent:#dce8ef;
+  --bg:#f3f6f9;
+  --white:#ffffff;
+  --text:#263746;
+  --muted:#718096;
+  --border:#e1e7ec;
+  --green:#27845c;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:Arial,Helvetica,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+}
+header{
+  background:var(--white);
+  padding:20px 5%;
+  border-bottom:1px solid var(--border);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:12px;
+}
+.brand h1{
+  margin:0;
+  font-size:23px;
+  letter-spacing:1px;
+  color:var(--primary);
+}
+.brand small{color:var(--muted)}
+.container{max-width:1200px;margin:auto;padding:25px 18px}
+nav{
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  margin-bottom:25px;
+}
+nav button{
+  border:1px solid var(--border);
+  background:white;
+  color:var(--text);
+  padding:12px 15px;
+  border-radius:8px;
+  cursor:pointer;
+  font-weight:bold;
+}
+nav button.active{
+  background:var(--primary);
+  color:white;
+}
+.section{display:none}
+.section.active{display:block}
+h2{font-size:21px;margin-top:0}
+h3{font-size:16px;color:var(--primary)}
+.cards{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+  gap:15px;
+  margin-bottom:25px;
+}
+.card,.panel{
+  background:white;
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:20px;
+}
+.card small{color:var(--muted)}
+.card strong{display:block;font-size:27px;margin-top:12px;color:var(--primary)}
+.panel{margin-bottom:20px}
+.grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:15px;
+}
+.field{margin-bottom:15px}
+label{
+  display:block;
+  font-size:13px;
+  font-weight:bold;
+  margin-bottom:7px;
+}
+input,textarea,select{
+  width:100%;
+  padding:12px;
+  border:1px solid #d5dde4;
+  border-radius:7px;
+  font-size:14px;
+  background:white;
+  color:var(--text);
+}
+textarea{min-height:95px;resize:vertical}
+button.action{
+  border:0;
+  background:var(--primary);
+  color:white;
+  padding:12px 18px;
+  border-radius:7px;
+  font-weight:bold;
+  cursor:pointer;
+}
+button.secondary{background:#e8eef2;color:var(--primary)}
+button.danger{background:#a84343;color:white}
+button:disabled{opacity:.5}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:500px}
+th,td{
+  padding:12px;
+  text-align:left;
+  border-bottom:1px solid var(--border);
+  font-size:13px;
+}
+th{color:var(--muted)}
+.photo-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
+  gap:12px;
+}
+.photo-item{
+  border:1px solid var(--border);
+  padding:8px;
+  border-radius:8px;
+}
+.photo-item img{width:100%;height:125px;object-fit:cover;border-radius:5px}
+.photo-item p{font-size:12px;overflow-wrap:anywhere}
+.checkline{display:flex;gap:10px;align-items:center;margin:10px 0}
+.checkline input{width:auto}
+.status{color:var(--green);font-weight:bold}
+.empty{color:var(--muted);padding:15px 0}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+footer{text-align:center;padding:25px;color:var(--muted);font-size:12px}
+@media(max-width:650px){
+ .grid{grid-template-columns:1fr}
+ header{padding:16px}
+ .container{padding:18px 12px}
+ nav button{flex:1;min-width:110px;font-size:12px}
+}
+@media print{
+ body{background:white}
+ header,nav,.no-print,footer{display:none!important}
+ .container{padding:0}
+ .section{display:none!important}
+ #relatorio.section{display:block!important}
+ .panel{break-inside:avoid}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="brand">
+    <h1>AGX ENGENHARIA</h1>
+    <small>GESTÃO • FISCALIZAÇÃO • OBRAS</small>
+  </div>
+  <span class="status">● Sistema operacional</span>
+</header>
+
+<main class="container">
+
+<nav class="no-print">
+  <button class="active" onclick="abrir('inicio',this)">Painel</button>
+  <button onclick="abrir('obra',this)">Obras</button>
+  <button onclick="abrir('diario',this)">Diário de obra</button>
+  <button onclick="abrir('historico',this)">Relatórios</button>
+</nav>
+
+<!-- PAINEL -->
+<section id="inicio" class="section active">
+  <h2>Painel de controle</h2>
+  <p>Acompanhamento e fiscalização das obras.</p>
+  <div class="cards">
+    <div class="card"><small>Obras cadastradas</small><strong id="totalObras">0</strong></div>
+    <div class="card"><small>Relatórios registrados</small><strong id="totalRelatorios">0</strong></div>
+    <div class="card"><small>Último efetivo registrado</small><strong id="ultimoEfetivo">0</strong></div>
+  </div>
+  <div class="panel">
+    <h3>Identificação da empresa</h3>
+    <p><strong>AGX Engenharia</strong></p>
+    <p>Gestão e acompanhamento de obras.</p>
+  </div>
+</section>
+
+<!-- OBRAS -->
+<section id="obra" class="section">
+  <h2>Cadastro de obras</h2>
+  <div class="panel">
+    <form id="formObra">
+      <div class="grid">
+        <div class="field">
+          <label>Nome da obra</label>
+          <input id="obraNome" required placeholder="Ex.: Reforma de praça">
+        </div>
+        <div class="field">
+          <label>Contratante / Cliente</label>
+          <input id="contratante" placeholder="Nome do contratante">
+        </div>
+        <div class="field">
+          <label>Endereço da obra</label>
+          <input id="endereco" placeholder="Endereço completo">
+        </div>
+        <div class="field">
+          <label>Responsável técnico</label>
+          <input id="responsavel" placeholder="Nome do responsável">
+        </div>
+        <div class="field">
+          <label>CREA / Registro</label>
+          <input id="crea" placeholder="Registro profissional">
+        </div>
+        <div class="field">
+          <label>Data de início</label>
+          <input id="inicioObra" type="date">
+        </div>
+      </div>
+      <button class="action" type="submit">Salvar obra</button>
+    </form>
+  </div>
+  <div class="panel">
+    <h3>Obras cadastradas</h3>
+    <div id="listaObras" class="empty">Nenhuma obra cadastrada.</div>
+  </div>
+</section>
+
+<!-- DIÁRIO -->
+<section id="diario" class="section">
+  <h2>Diário de obra</h2>
+  <form id="formDiario">
+    <div class="panel">
+      <h3>1. Identificação</h3>
+      <div class="grid">
+        <div class="field">
+          <label>Obra</label>
+          <select id="diarioObra" required>
+            <option value="">Selecione a obra</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Data do relatório</label>
+          <input type="date" id="dataRelatorio" required>
+        </div>
+        <div class="field">
+          <label>Condições climáticas</label>
+          <select id="clima">
+            <option>Ensolarado</option>
+            <option>Nublado</option>
+            <option>Chuva leve</option>
+            <option>Chuva intensa</option>
+            <option>Parcialmente nublado</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Turno</label>
+          <select id="turno">
+            <option>Integral</option>
+            <option>Manhã</option>
+            <option>Tarde</option>
+            <option>Noite</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>2. Empreiteiro e subempreiteiro</h3>
+      <div class="grid">
+        <div class="field">
+          <label>Empreiteiro</label>
+          <input id="empreiteiro" placeholder="Nome da empresa">
+        </div>
+        <div class="field">
+          <label>Responsável pelo empreiteiro</label>
+          <input id="respEmpreiteiro" placeholder="Nome">
+        </div>
+        <div class="field">
+          <label>Subempreiteiro</label>
+          <input id="subempreiteiro" placeholder="Nome da empresa">
+        </div>
+        <div class="field">
+          <label>Responsável pelo subempreiteiro</label>
+          <input id="respSub" placeholder="Nome">
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>3. Efetivo presente na obra</h3>
+      <div class="grid">
+        <div class="field">
+          <label>Engenheiros</label>
+          <input type="number" min="0" id="eng" value="0">
+        </div>
+        <div class="field">
+          <label>Encarregados</label>
+          <input type="number" min="0" id="enc" value="0">
+        </div>
+        <div class="field">
+          <label>Pedreiros</label>
+          <input type="number" min="0" id="ped" value="0">
+        </div>
+        <div class="field">
+          <label>Serventes</label>
+          <input type="number" min="0" id="ser" value="0">
+        </div>
+        <div class="field">
+          <label>Carpinteiros</label>
+          <input type="number" min="0" id="carp" value="0">
+        </div>
+        <div class="field">
+          <label>Eletricistas</label>
+          <input type="number" min="0" id="elet" value="0">
+        </div>
+        <div class="field">
+          <label>Outros profissionais</label>
+          <input type="number" min="0" id="outros" value="0">
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>4. Serviços executados</h3>
+      <div class="field">
+        <label>Descrição detalhada dos serviços</label>
+        <textarea id="servicos" placeholder="Descreva os serviços executados no dia..."></textarea>
+      </div>
+      <div class="field">
+        <label>Planejamento para o próximo dia</label>
+        <textarea id="planejamento" placeholder="Descreva os serviços planejados..."></textarea>
+      </div>
+      <div class="field">
+        <label>Ocorrências, dificuldades e observações</label>
+        <textarea id="ocorrencias" placeholder="Registre problemas, atrasos e ocorrências..."></textarea>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>5. Segurança e EPI</h3>
+      <p>Verificação das condições de segurança.</p>
+      <div class="checkline"><input type="checkbox" id="capacete"><label for="capacete">Uso de capacete</label></div>
+      <div class="checkline"><input type="checkbox" id="botas"><label for="botas">Uso de botas de segurança</label></div>
+      <div class="checkline"><input type="checkbox" id="luvas"><label for="luvas">Uso de luvas</label></div>
+      <div class="checkline"><input type="checkbox" id="oculos"><label for="oculos">Uso de óculos de proteção</label></div>
+      <div class="checkline"><input type="checkbox" id="colete"><label for="colete">Uso de colete refletivo</label></div>
+      <div class="checkline"><input type="checkbox" id="cinto"><label for="cinto">Cinto de segurança para trabalho em altura</label></div>
+      <div class="field">
+        <label>Não conformidades e observações de segurança</label>
+        <textarea id="seguranca" placeholder="Descreva as irregularidades identificadas..."></textarea>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>6. Registro fotográfico</h3>
+      <p>Adicione as fotografias na ordem desejada e escreva uma legenda para cada imagem.</p>
+      <div class="field">
+        <label>Fotografar ou selecionar imagens</label>
+        <input type="file" id="fotos" accept="image/*" capture="environment" multiple>
+      </div>
+      <div id="listaFotos" class="photo-grid"></div>
+      <p><small>O horário registrado é o momento em que a foto é adicionada ao sistema, não uma comprovação independente da data original da fotografia.</small></p>
+    </div>
+
+    <div class="panel">
+      <h3>7. Responsável pelo relatório</h3>
+      <div class="grid">
+        <div class="field">
+          <label>Nome do fiscal / responsável</label>
+          <input id="fiscal" placeholder="Nome completo">
+        </div>
+        <div class="field">
+          <label>Função</label>
+          <input id="funcao" placeholder="Ex.: Fiscal de obras">
+        </div>
+      </div>
+    </div>
+
+    <div class="panel no-print">
+      <button type="submit" class="action">Salvar relatório</button>
+      <button type="reset" class="action secondary">Limpar formulário</button>
+    </div>
+  </form>
+</section>
+
+<!-- HISTÓRICO -->
+<section id="historico" class="section">
+  <h2>Relatórios registrados</h2>
+  <div class="panel">
+    <div id="listaRelatorios" class="empty">Nenhum relatório registrado.</div>
+  </div>
+  <div id="relatorio" class="section"></div>
+</section>
+
+</main>
+
+<footer>AGX ENGENHARIA — Sistema de Gestão e Fiscalização de Obras</footer>
+
+<script>
+const KEY_OBRAS = "agx_obras_v1";
+const KEY_REL = "agx_relatorios_v1";
+let obras = carregar(KEY_OBRAS);
+let relatorios = carregar(KEY_REL);
+let fotosAtuais = [];
+
+function carregar(chave){
+  try{return JSON.parse(localStorage.getItem(chave)) || []}
+  catch(e){return []}
+}
+function gravar(){
+  localStorage.setItem(KEY_OBRAS,JSON.stringify(obras));
+  localStorage.setItem(KEY_REL,JSON.stringify(relatorios));
+}
+function abrir(id,botao){
+  document.querySelectorAll(".section").forEach(s=>s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+  if(botao)botao.classList.add("active");
+  atualizar();
+}
+function atualizar(){
+  document.getElementById("totalObras").textContent=obras.length;
+  document.getElementById("totalRelatorios").textContent=relatorios.length;
+  const ultimo=relatorios[relatorios.length-1];
+  document.getElementById("ultimoEfetivo").textContent=ultimo?ultimo.totalEfetivo:0;
+  const lista=document.getElementById("listaObras");
+  lista.innerHTML=obras.length?`<div class="table-wrap"><table>
+  <tr><th>Obra</th><th>Contratante</th><th>Endereço</th><th>Ação</th></tr>
+  ${obras.map(o=>`<tr><td>${esc(o.nome)}</td><td>${esc(o.contratante)}</td><td>${esc(o.endereco)}</td><td><button type="button" class="action danger" onclick="excluirObra('${o.id}')">Excluir</button></td></tr>`).join("")}
+  </table></div>`:"Nenhuma obra cadastrada.";
+  const select=document.getElementById("diarioObra");
+  const selecionado=select.value;
+  select.innerHTML='<option value="">Selecione a obra</option>'+obras.map(o=>`<option value="${o.id}">${esc(o.nome)}</option>`).join("");
+  if(obras.some(o=>o.id===selecionado))select.value=selecionado;
+  mostrarRelatorios();
+}
+function esc(v){
+  return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+document.getElementById("formObra").addEventListener("submit",e=>{
+  e.preventDefault();
+  obras.push({
+    id:crypto.randomUUID(),
+    nome:obraNome.value,
+    contratante:contratante.value,
+    endereco:endereco.value,
+    responsavel:responsavel.value,
+    crea:crea.value,
+    inicio:inicioObra.value
+  });
+  gravar();e.target.reset();atualizar();
+  alert("Obra cadastrada com sucesso!");
+});
+function excluirObra(id){
+  if(!confirm("Excluir esta obra? Os relatórios existentes serão mantidos."))return;
+  obras=obras.filter(o=>o.id!==id);gravar();atualizar();
+}
+document.getElementById("dataRelatorio").value=new Date().toLocaleDateString("en-CA");
+document.getElementById("fotos").addEventListener("change",async e=>{
+  const arquivos=Array.from(e.target.files||[]);
+  for(const arquivo of arquivos){
+    if(!arquivo.type.startsWith("image/"))continue;
+    const dados=await lerImagem(arquivo);
+    fotosAtuais.push({
+      dados,
+      legenda:"",
+      horario:new Date().toLocaleString("pt-BR")
+    });
+  }
+  e.target.value="";
+  mostrarFotos();
+});
+function lerImagem(arquivo){
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(reader.result);
+    reader.onerror=reject;
+    reader.readAsDataURL(arquivo);
+  });
+}
+function mostrarFotos(){
+  document.getElementById("listaFotos").innerHTML=fotosAtuais.map((f,i)=>`
+  <div class="photo-item">
+  <img src="${f.dados}" alt="Foto ${i+1}">
+  <p><strong>Foto ${i+1}</strong><br>${esc(f.horario)}</p>
+  <textarea placeholder="Descrição da fotografia" onchange="fotosAtuais[${i}].legenda=this.value">${esc(f.legenda)}</textarea>
+  <button type="button" class="action danger" onclick="removerFoto(${i})">Remover</button>
+  </div>`).join("");
+}
+function removerFoto(i){fotosAtuais.splice(i,1);mostrarFotos()}
+document.getElementById("formDiario").addEventListener("submit",e=>{
+  e.preventDefault();
+  const obra=obras.find(o=>o.id===diarioObra.value);
+  if(!obra){alert("Cadastre e selecione uma obra.");return}
+  const n=id=>Number(document.getElementById(id).value)||0;
+  const total=n("eng")+n("enc")+n("ped")+n("ser")+n("carp")+n("elet")+n("outros");
+  const rel={
+    id:crypto.randomUUID(),
+    obra:obra.nome,
+    obraId:obra.id,
+    data:dataRelatorio.value,
+    clima:clima.value,
+    turno:turno.value,
+    empreiteiro:empreiteiro.value,
+    respEmpreiteiro:respEmpreiteiro.value,
+    subempreiteiro:subempreiteiro.value,
+    respSub:respSub.value,
+    efetivo:{eng:n("eng"),enc:n("enc"),ped:n("ped"),ser:n("ser"),carp:n("carp"),elet:n("elet"),outros:n("outros")},
+    totalEfetivo:total,
+    servicos:servicos.value,
+    planejamento:planejamento.value,
+    ocorrencias:ocorrencias.value,
+    epi:{capacete:capacete.checked,botas:botas.checked,luvas:luvas.checked,oculos:oculos.checked,colete:colete.checked,cinto:cinto.checked},
+    seguranca:seguranca.value,
+    fotos:fotosAtuais,
+    fiscal:fiscal.value,
+    funcao:funcao.value
+  };
+  relatorios.push(rel);
+  try{gravar()}
+  catch(err){
+    relatorios.pop();
+    alert("Não foi possível salvar. O armazenamento pode estar cheio por causa das fotografias. Reduza o tamanho das imagens.");
+    return;
+  }
+  fotosAtuais=[];
+  e.target.reset();
+  mostrarFotos();
+  dataRelatorio.value=new Date().toLocaleDateString("en-CA");
+  atualizar();
+  alert("Relatório salvo com sucesso!");
+  abrir("historico",document.querySelectorAll("nav button")[3]);
+});
+function mostrarRelatorios(){
+  const el=document.getElementById("listaRelatorios");
+  el.innerHTML=relatorios.length?`<div class="table-wrap"><table>
+  <tr><th>Data</th><th>Obra</th><th>Efetivo</th><th>Ações</th></tr>
+  ${[...relatorios].reverse().map(r=>`<tr>
+  <td>${esc(r.data)}</td><td>${esc(r.obra)}</td><td>${r.totalEfetivo}</td>
+  <td><button type="button" class="action" onclick="verRelatorio('${r.id}')">Visualizar / PDF</button>
+  <button type="button" class="action danger" onclick="excluirRelatorio('${r.id}')">Excluir</button></td>
+  </tr>`).join("")}</table></div>`:"Nenhum relatório registrado.";
+}
+function excluirRelatorio(id){
+  if(!confirm("Excluir definitivamente este relatório?"))return;
+  relatorios=relatorios.filter(r=>r.id!==id);gravar();atualizar();
+  document.getElementById("relatorio").innerHTML="";
+}
+function verRelatorio(id){
+  const r=relatorios.find(x=>x.id===id);
+  if(!r)return;
+  const o=obras.find(x=>x.id===r.obraId)||{};
+  const checks=Object.entries(r.epi).filter(([k,v])=>v).map(([k])=>k).join(", ")||"Nenhum item marcado";
+  const nomes={eng:"Engenheiros",enc:"Encarregados",ped:"Pedreiros",ser:"Serventes",carp:"Carpinteiros",elet:"Eletricistas",outros:"Outros"};
+  const area=document.getElementById("relatorio");
+  area.innerHTML=`
+  <div class="panel">
+  <h2>AGX ENGENHARIA</h2>
+  <h3>RELATÓRIO DIÁRIO DE OBRA</h3>
+  <hr>
+  <p><b>Obra:</b> ${esc(r.obra)}</p>
+  <p><b>Contratante:</b> ${esc(o.contratante)}</p>
+  <p><b>Endereço:</b> ${esc(o.endereco)}</p>
+  <p><b>Responsável técnico:</b> ${esc(o.responsavel)} — ${esc(o.crea)}</p>
+  <p><b>Data:</b> ${esc(r.data)} | <b>Turno:</b> ${esc(r.turno)} | <b>Clima:</b> ${esc(r.clima)}</p>
+  <hr>
+  <h3>Empreiteiros</h3>
+  <p><b>Empreiteiro:</b> ${esc(r.empreiteiro)} — ${esc(r.respEmpreiteiro)}</p>
+  <p><b>Subempreiteiro:</b> ${esc(r.subempreiteiro)} — ${esc(r.respSub)}</p>
+  <h3>Efetivo</h3>
+  ${Object.entries(r.efetivo).map(([k,v])=>`<p>${nomes[k]}: ${v}</p>`).join("")}
+  <p><b>Total de trabalhadores: ${r.totalEfetivo}</b></p>
+  <h3>Serviços executados</h3><p>${esc(r.servicos).replace(/\n/g,"<br>")}</p>
+  <h3>Planejamento</h3><p>${esc(r.planejamento).replace(/\n/g,"<br>")}</p>
+  <h3>Ocorrências</h3><p>${esc(r.ocorrencias).replace(/\n/g,"<br>")}</p>
+  <h3>Segurança e EPI</h3><p>Itens verificados: ${esc(checks)}</p>
+  <p>${esc(r.seguranca).replace(/\n/g,"<br>")}</p>
+  <h3>Registro fotográfico</h3>
+  <div class="photo-grid">${r.fotos.map((f,i)=>`<div class="photo-item">
+  <img src="${f.dados}" alt="Foto ${i+1}">
+  <p><b>Foto ${i+1}:</b> ${esc(f.legenda)}</p>
+  <small>${esc(f.horario)}</small>
+  </div>`).join("")}</div>
+  <h3>Responsável pelo relatório</h3>
+  <p>${esc(r.fiscal)} — ${esc(r.funcao)}</p>
+  <br><br><p>__________________________________</p>
+  <p>Assinatura do responsável</p>
+  </div>
+  <div class="no-print actions">
+  <button class="action" onclick="window.print()">Imprimir / Salvar PDF</button>
+  <button class="action secondary" onclick="document.getElementById('relatorio').innerHTML=''">Fechar relatório</button>
+  </div>`;
+  document.querySelectorAll(".section").forEach(s=>s.classList.remove("active"));
+  area.classList.add("active");
+  window.scrollTo(0,0);
+}
+atualizar();
+</script>
+</body>
+</html>
