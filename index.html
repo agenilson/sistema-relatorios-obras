@@ -322,40 +322,25 @@ footer{text-align:center;padding:25px;color:var(--muted);font-size:12px}
         </div>
       </div>
     </div>
+    
+<div class="panel">
+  <h3>3. Efetivo presente na obra</h3>
 
-    <div class="panel">
-      <h3>3. Efetivo presente na obra</h3>
-      <div class="grid">
-        <div class="field">
-          <label>Engenheiros</label>
-          <input type="number" min="0" id="eng" value="0">
-        </div>
-        <div class="field">
-          <label>Encarregados</label>
-          <input type="number" min="0" id="enc" value="0">
-        </div>
-        <div class="field">
-          <label>Pedreiros</label>
-          <input type="number" min="0" id="ped" value="0">
-        </div>
-        <div class="field">
-          <label>Serventes</label>
-          <input type="number" min="0" id="ser" value="0">
-        </div>
-        <div class="field">
-          <label>Carpinteiros</label>
-          <input type="number" min="0" id="carp" value="0">
-        </div>
-        <div class="field">
-          <label>Eletricistas</label>
-          <input type="number" min="0" id="elet" value="0">
-        </div>
-        <div class="field">
-          <label>Outros profissionais</label>
-          <input type="number" min="0" id="outros" value="0">
-        </div>
-      </div>
-    </div>
+  <div id="listaEfetivo"></div>
+
+  <datalist id="sugestoesProfissionais"></datalist>
+
+  <button type="button" class="action"
+    onclick="adicionarProfissional()">
+    + Adicionar profissional
+  </button>
+
+  <div class="field" style="margin-top:15px">
+    <label>Total de trabalhadores presentes</label>
+    <strong id="totalEfetivoAtual">0</strong>
+  </div>
+</div>
+
 
     <div class="panel">
       <h3>4. Serviços executados</h3>
@@ -443,10 +428,10 @@ let fotosAtuais = [];
 function carregar(chave){
   try{return JSON.parse(localStorage.getItem(chave)) || []}
   catch(e){return []}
-}
 function gravar(){
   localStorage.setItem(KEY_OBRAS,JSON.stringify(obras));
   localStorage.setItem(KEY_REL,JSON.stringify(relatorios));
+  localStorage.setItem(KEY_PROFISSIONAIS,JSON.stringify(profissoesSalvas));
 }
 function abrir(id,botao){
   document.querySelectorAll(".section").forEach(s=>s.classList.remove("active"));
@@ -530,7 +515,24 @@ document.getElementById("formDiario").addEventListener("submit",e=>{
   const obra=obras.find(o=>o.id===diarioObra.value);
   if(!obra){alert("Cadastre e selecione uma obra.");return}
   const n=id=>Number(document.getElementById(id).value)||0;
-  const total=n("eng")+n("enc")+n("ped")+n("ser")+n("carp")+n("elet")+n("outros");
+  const efetivo = efetivoAtual
+  .map(p => ({
+    nome: p.nome.trim(),
+    quantidade: Math.max(0, Number(p.quantidade) || 0)
+  }))
+  .filter(p => p.nome && p.quantidade > 0);
+
+const total = efetivo.reduce(
+  (s,p) => s + p.quantidade, 0
+);
+
+efetivo.forEach(p => {
+  if(!profissoesSalvas.some(
+    x => x.toLowerCase() === p.nome.toLowerCase()
+  )){
+    profissoesSalvas.push(p.nome);
+  }
+});
   const rel={
     id:crypto.randomUUID(),
     obra:obra.nome,
@@ -542,7 +544,7 @@ document.getElementById("formDiario").addEventListener("submit",e=>{
     respEmpreiteiro:respEmpreiteiro.value,
     subempreiteiro:subempreiteiro.value,
     respSub:respSub.value,
-    efetivo:{eng:n("eng"),enc:n("enc"),ped:n("ped"),ser:n("ser"),carp:n("carp"),elet:n("elet"),outros:n("outros")},
+   efetivo: efetivo,
     totalEfetivo:total,
     servicos:servicos.value,
     planejamento:planejamento.value,
@@ -562,12 +564,101 @@ document.getElementById("formDiario").addEventListener("submit",e=>{
   }
   fotosAtuais=[];
   e.target.reset();
+  efetivoAtual = [];
+adicionarProfissional();
   mostrarFotos();
   dataRelatorio.value=new Date().toLocaleDateString("en-CA");
   atualizar();
   alert("Relatório salvo com sucesso!");
   abrir("historico",document.querySelectorAll("nav button")[3]);
 });
+  const KEY_PROFISSIONAIS = "agx_profissoes_v1";
+let profissoesSalvas = carregar(KEY_PROFISSIONAIS) || [];
+let efetivoAtual = [];
+
+function atualizarSugestoesProfissionais(){
+  const dl = document.getElementById("sugestoesProfissionais");
+  if(!dl) return;
+
+  dl.innerHTML = profissoesSalvas
+    .map(p => `<option value="${esc(p)}"></option>`)
+    .join("");
+}
+
+function atualizarTotalEfetivo(){
+  const total = efetivoAtual.reduce(
+    (s,p) => s + (Number(p.quantidade) || 0), 0
+  );
+
+  const el = document.getElementById("totalEfetivoAtual");
+  if(el) el.textContent = total;
+}
+
+function adicionarProfissional(nome="", quantidade=0){
+  efetivoAtual.push({
+    id: crypto.randomUUID(),
+    nome,
+    quantidade
+  });
+
+  renderizarEfetivo();
+}
+
+function removerProfissional(id){
+  efetivoAtual = efetivoAtual.filter(p => p.id !== id);
+  renderizarEfetivo();
+}
+
+function atualizarNomeProfissional(id,nome){
+  const p = efetivoAtual.find(x => x.id === id);
+  if(p) p.nome = nome.trim();
+}
+
+function atualizarQuantidadeProfissional(id,quantidade){
+  const p = efetivoAtual.find(x => x.id === id);
+
+  if(p){
+    p.quantidade = Math.max(0,parseInt(quantidade,10) || 0);
+  }
+
+  atualizarTotalEfetivo();
+}
+
+function renderizarEfetivo(){
+  const lista = document.getElementById("listaEfetivo");
+  if(!lista) return;
+
+  atualizarSugestoesProfissionais();
+
+  lista.innerHTML = efetivoAtual.map(p => `
+    <div class="grid" style="align-items:end;margin-bottom:10px">
+      <div class="field">
+        <label>Profissional / função</label>
+        <input type="text"
+          list="sugestoesProfissionais"
+          value="${esc(p.nome)}"
+          placeholder="Ex.: Armador, soldador, pedreiro..."
+          onchange="atualizarNomeProfissional('${p.id}',this.value)">
+      </div>
+
+      <div class="field">
+        <label>Quantidade</label>
+        <input type="number" min="0" step="1"
+          value="${Number(p.quantidade)||0}"
+          onchange="atualizarQuantidadeProfissional('${p.id}',this.value)">
+      </div>
+
+      <button type="button" class="action danger"
+        onclick="removerProfissional('${p.id}')">
+        Remover
+      </button>
+    </div>
+  `).join("");
+
+  atualizarTotalEfetivo();
+}
+
+renderizarEfetivo();
 function mostrarRelatorios(){
   const el=document.getElementById("listaRelatorios");
   el.innerHTML=relatorios.length?`<div class="table-wrap"><table>
@@ -589,6 +680,13 @@ function verRelatorio(id){
   const o=obras.find(x=>x.id===r.obraId)||{};
   const checks=Object.entries(r.epi).filter(([k,v])=>v).map(([k])=>k).join(", ")||"Nenhum item marcado";
   const nomes={eng:"Engenheiros",enc:"Encarregados",ped:"Pedreiros",ser:"Serventes",carp:"Carpinteiros",elet:"Eletricistas",outros:"Outros"};
+  const efetivoHTML = Array.isArray(r.efetivo)
+  ? r.efetivo.map(p =>
+      `<p>${esc(p.nome)}: ${Number(p.quantidade)||0}</p>`
+    ).join("")
+  : Object.entries(r.efetivo||{}).map(([k,v]) =>
+      `<p>${esc(nomes[k]||k)}: ${Number(v)||0}</p>`
+    ).join("");
   const area=document.getElementById("relatorio");
   area.innerHTML=`
   <div class="panel">
@@ -605,7 +703,7 @@ function verRelatorio(id){
   <p><b>Empreiteiro:</b> ${esc(r.empreiteiro)} — ${esc(r.respEmpreiteiro)}</p>
   <p><b>Subempreiteiro:</b> ${esc(r.subempreiteiro)} — ${esc(r.respSub)}</p>
   <h3>Efetivo</h3>
-  ${Object.entries(r.efetivo).map(([k,v])=>`<p>${nomes[k]}: ${v}</p>`).join("")}
+  ${efetivoHTML}
   <p><b>Total de trabalhadores: ${r.totalEfetivo}</b></p>
   <h3>Serviços executados</h3><p>${esc(r.servicos).replace(/\n/g,"<br>")}</p>
   <h3>Planejamento</h3><p>${esc(r.planejamento).replace(/\n/g,"<br>")}</p>
@@ -633,6 +731,9 @@ function verRelatorio(id){
   window.scrollTo(0,0);
 }
 atualizar();
+  if(efetivoAtual.length === 0){
+  adicionarProfissional();
+}
 </script>
 </body>
 </html>
