@@ -405,7 +405,7 @@ footer{
 
       <div class="field">
         <label>Planejamento para o próximo dia</label>
-        <textarea id="planejamento" placeholder="Descreva os serviços planejados..."></textarea>
+        <textarea id="planejamento" placeholder="Descreva os serviços planejados para o próximo dia..."></textarea>
       </div>
 
       <div class="field">
@@ -542,6 +542,7 @@ let profissoesSalvas = carregar(KEY_PROFISSIONAIS)
 
 let fotosAtuais = [];
 let efetivoAtual = [];
+let salvandoRelatorio = false;
 
 function el(id){
   return document.getElementById(id);
@@ -726,12 +727,14 @@ function excluirObra(id){
     return;
   }
 
+  const anteriores = obras;
   obras = obras.filter(o=>o.id!==id);
 
   try{
     gravar();
     atualizar();
   }catch(err){
+    obras = anteriores;
     alert("Não foi possível atualizar o armazenamento.");
   }
 }
@@ -1031,7 +1034,9 @@ el("formDiario").addEventListener("submit",e=>{
   fotosAtuais = [];
   efetivoAtual = [];
 
+  salvandoRelatorio = true;
   e.target.reset();
+  salvandoRelatorio = false;
 
   el("dataRelatorio").value = dataHoje();
 
@@ -1045,10 +1050,14 @@ el("formDiario").addEventListener("submit",e=>{
 });
 
 /* =========================================
-   7. LIMPEZA MANUAL DO FORMULÁRIO
+   7. LIMPEZA DO FORMULÁRIO
 ========================================= */
 
 el("formDiario").addEventListener("reset",()=>{
+  if(salvandoRelatorio){
+    return;
+  }
+
   fotosAtuais = [];
   efetivoAtual = [];
 
@@ -1219,7 +1228,7 @@ function verRelatorio(id){
       <h3>Serviços executados</h3>
       <p>${esc(r.servicos).replace(/\n/g,"<br>")}</p>
 
-      <h3>Planejamento</h3>
+      <h3>Planejamento para o dia seguinte / próximo dia</h3>
       <p>${esc(r.planejamento).replace(/\n/g,"<br>")}</p>
 
       <h3>Ocorrências</h3>
