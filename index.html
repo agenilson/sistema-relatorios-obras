@@ -201,9 +201,21 @@ footer{
   #relatorio{display:block!important}
   #relatorio .panel{
     display:block!important;
-    break-inside:avoid;
+    break-inside:auto;
     border:0;
     padding:10px 0;
+  }
+  #relatorio h2,
+  #relatorio h3,
+  #relatorio p,
+  #relatorio small{
+    display:block!important;
+    visibility:visible!important;
+    color:#263e50!important;
+  }
+  #relatorio h3{
+    page-break-after:avoid;
+    break-after:avoid;
   }
   #relatorio img{
     max-width:100%;
@@ -211,6 +223,9 @@ footer{
   }
   #relatorio .photo-grid{
     grid-template-columns:repeat(2,1fr);
+  }
+  #relatorio .photo-item{
+    break-inside:avoid;
   }
 }
 </style>
@@ -619,7 +634,12 @@ function abrir(id,botao){
 ========================================= */
 
 function totalDoRelatorio(r){
-  if(Number.isFinite(Number(r.totalEfetivo))){
+  if(
+    r.totalEfetivo !== undefined &&
+    r.totalEfetivo !== null &&
+    r.totalEfetivo !== "" &&
+    Number.isFinite(Number(r.totalEfetivo))
+  ){
     return Number(r.totalEfetivo);
   }
 
@@ -1228,7 +1248,7 @@ function verRelatorio(id){
       <h3>Serviços executados</h3>
       <p>${esc(r.servicos).replace(/\n/g,"<br>")}</p>
 
-      <h3>Planejamento para o dia seguinte / próximo dia</h3>
+      <h3>Planejamento para o próximo dia</h3>
       <p>${esc(r.planejamento).replace(/\n/g,"<br>")}</p>
 
       <h3>Ocorrências</h3>
