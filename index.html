@@ -149,22 +149,40 @@ footer{text-align:center;padding:25px;color:var(--muted);font-size:12px}
  .container{padding:18px 12px}
  nav button{flex:1;min-width:110px;font-size:12px}
 }
-@media print{
- body{background:white}
- header,nav,.no-print,footer{display:none!important}
- .container{padding:0}
- .section{display:none!important}
- #relatorio.section{display:block!important}
- #historico.section{display:block!important}
-  #historico > h2,
-#historico > .panel {
-  display: none !important;
-}
+@media print {
+  body {
+    background: white;
+  }
 
-#relatorio {
-  display: block !important;
-}
- .panel{break-inside:avoid}
+  header, nav, .no-print, footer {
+    display: none !important;
+  }
+
+  .container {
+    padding: 0;
+  }
+
+  main > .section {
+    display: none !important;
+  }
+
+  #historico {
+    display: block !important;
+  }
+
+  #historico > h2,
+  #historico > .panel {
+    display: none !important;
+  }
+
+  #relatorio {
+    display: block !important;
+  }
+
+  #relatorio .panel {
+    display: block !important;
+    break-inside: avoid;
+  }
 }
 </style>
 </head>
