@@ -155,6 +155,7 @@ footer{text-align:center;padding:25px;color:var(--muted);font-size:12px}
  .container{padding:0}
  .section{display:none!important}
  #relatorio.section{display:block!important}
+  #historico.section{display:block!important}
  .panel{break-inside:avoid}
 }
 </style>
@@ -600,7 +601,8 @@ function verRelatorio(id){
   <button class="action" onclick="window.print()">Imprimir / Salvar PDF</button>
   <button class="action secondary" onclick="document.getElementById('relatorio').innerHTML=''">Fechar relatório</button>
   </div>`;
-  document.querySelectorAll(".section").forEach(s=>s.classList.remove("active"));
+   document.querySelectorAll("main > .section").forEach(s=>s.classList.remove("active"));
+  document.getElementById("historico").classList.add("active");
   area.classList.add("active");
   window.scrollTo(0,0);
 }
