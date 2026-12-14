@@ -428,6 +428,8 @@ let fotosAtuais = [];
 function carregar(chave){
   try{return JSON.parse(localStorage.getItem(chave)) || []}
   catch(e){return []}
+}
+
 function gravar(){
   localStorage.setItem(KEY_OBRAS,JSON.stringify(obras));
   localStorage.setItem(KEY_REL,JSON.stringify(relatorios));
