@@ -186,6 +186,29 @@ th{color:var(--muted)}
   color:var(--primary-dark);
   font-size:20px;
 }
+
+/* ESTILOS DO BACKUP */
+.backup-info{
+  background:#f3f6f9;
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:14px;
+  margin:15px 0;
+  font-size:13px;
+  line-height:1.6;
+}
+.backup-success{
+  color:var(--green);
+  font-weight:bold;
+}
+.backup-warning{
+  color:#9a5a13;
+  font-weight:bold;
+}
+.backup-icon{
+  font-size:30px;
+  margin-bottom:10px;
+}
 footer{
   text-align:center;
   padding:25px;
@@ -258,8 +281,10 @@ footer{
   <button onclick="abrir('obra',this)">Obras</button>
   <button onclick="abrir('diario',this)">Diário de obra</button>
   <button onclick="abrir('historico',this)">Relatórios</button>
+  <button onclick="abrir('backup',this)">Backup</button>
 </nav>
 
+<!-- PAINEL -->
 <section id="inicio" class="section active">
   <h2>Painel de controle</h2>
   <p>Acompanhamento e fiscalização das obras.</p>
@@ -286,6 +311,7 @@ footer{
   </div>
 </section>
 
+<!-- CADASTRO DE OBRAS -->
 <section id="obra" class="section">
   <h2>Cadastro de obras</h2>
 
@@ -333,6 +359,7 @@ footer{
   </div>
 </section>
 
+<!-- DIÁRIO DE OBRA -->
 <section id="diario" class="section">
   <h2>Diário de obra</h2>
 
@@ -522,6 +549,7 @@ footer{
   </form>
 </section>
 
+<!-- HISTÓRICO -->
 <section id="historico" class="section">
   <h2>Relatórios registrados</h2>
 
@@ -532,6 +560,72 @@ footer{
   </div>
 
   <div id="relatorio"></div>
+</section>
+
+<!-- BACKUP E RESTAURAÇÃO -->
+<section id="backup" class="section">
+  <h2>Backup e Restauração</h2>
+
+  <p>Proteja seus dados e transfira as informações da AGX Engenharia para outro dispositivo.</p>
+
+  <div class="panel">
+    <div class="backup-icon">💾</div>
+    <h3>1. Exportar backup completo</h3>
+
+    <p>
+      Salve suas obras, relatórios, fotografias e profissionais
+      cadastrados em um arquivo de segurança.
+    </p>
+
+    <div class="backup-info">
+      <strong>O que será incluído:</strong><br>
+      • Cadastro de todas as obras.<br>
+      • Histórico de relatórios.<br>
+      • Fotografias e legendas dos relatórios.<br>
+      • Profissionais cadastrados.
+    </div>
+
+    <button type="button" class="action" onclick="exportarBackup()">
+      Baixar backup completo
+    </button>
+  </div>
+
+  <div class="panel">
+    <div class="backup-icon">📂</div>
+    <h3>2. Restaurar backup</h3>
+
+    <p>
+      Selecione um arquivo de backup AGX salvo anteriormente
+      para recuperar suas informações.
+    </p>
+
+    <div class="field">
+      <label>Selecionar arquivo de backup</label>
+      <input
+        type="file"
+        id="arquivoBackup"
+        accept=".json,application/json">
+    </div>
+
+    <button type="button" class="action" onclick="restaurarBackup()">
+      Restaurar dados
+    </button>
+  </div>
+
+  <div class="panel">
+    <h3>3. Recomendações de segurança</h3>
+
+    <div class="backup-info">
+      <p><strong>Faça backup regularmente.</strong></p>
+      <p>Guarde uma cópia no Google Drive, computador ou pendrive.</p>
+      <p>Antes de trocar de celular, exporte o backup no aparelho antigo.</p>
+      <p>Não compartilhe seu arquivo de backup com pessoas não autorizadas: ele contém informações das obras e fotografias.</p>
+    </div>
+
+    <p class="backup-warning">
+      Atenção: restaurar um backup substitui os dados atuais do sistema.
+    </p>
+  </div>
 </section>
 
 </main>
@@ -624,11 +718,13 @@ function abrir(id,botao){
     botao.classList.add("active");
   }else{
     const botoes = [...document.querySelectorAll("nav button")];
+
     const indice = {
       inicio:0,
       obra:1,
       diario:2,
-      historico:3
+      historico:3,
+      backup:4
     }[id];
 
     if(indice !== undefined && botoes[indice]){
@@ -1314,7 +1410,252 @@ function fecharRelatorio(){
 }
 
 /* =========================================
-   10. INICIALIZAÇÃO DO SISTEMA
+   10. BACKUP E RESTAURAÇÃO
+========================================= */
+
+function exportarBackup(){
+
+  try{
+
+    const backup = {
+      sistema:"AGX Engenharia",
+      versao:1,
+      data:new Date().toISOString(),
+
+      dados:{
+        obras:obras,
+        relatorios:relatorios,
+        profissionais:profissoesSalvas
+      }
+    };
+
+    const conteudo = JSON.stringify(backup,null,2);
+
+    const arquivo = new Blob(
+      [conteudo],
+      {type:"application/json"}
+    );
+
+    const url = URL.createObjectURL(arquivo);
+
+    const link = document.createElement("a");
+
+    link.href = url;
+
+    link.download =
+      "AGX_BACKUP_" + dataHoje() + ".json";
+
+    document.body.appendChild(link);
+
+    link.click();
+
+    link.remove();
+
+    setTimeout(()=>{
+      URL.revokeObjectURL(url);
+    },1500);
+
+    alert(
+      "BACKUP CRIADO COM SUCESSO!\n\n" +
+      "Obras: " + obras.length + "\n" +
+      "Relatórios: " + relatorios.length + "\n" +
+      "Profissionais: " + profissoesSalvas.length + "\n\n" +
+      "Guarde o arquivo em um local seguro."
+    );
+
+  }catch(erro){
+
+    console.error(erro);
+
+    alert("Não foi possível criar o backup.");
+
+  }
+
+}
+
+
+function restaurarBackup(){
+
+  const campo = el("arquivoBackup");
+
+  const arquivo = campo.files[0];
+
+  if(!arquivo){
+
+    alert("Selecione um arquivo de backup.");
+
+    return;
+
+  }
+
+  if(!confirm(
+    "ATENÇÃO!\n\n" +
+    "A restauração substituirá os dados atuais.\n\n" +
+    "Antes de continuar, recomendamos baixar um backup atual.\n\n" +
+    "Deseja continuar?"
+  )){
+
+    return;
+
+  }
+
+  const leitor = new FileReader();
+
+  leitor.onload = function(){
+
+    try{
+
+      const backup = JSON.parse(leitor.result);
+
+      // Verificar estrutura do arquivo.
+      if(
+        !backup ||
+        backup.sistema !== "AGX Engenharia" ||
+        backup.versao !== 1 ||
+        !backup.dados ||
+        !Array.isArray(backup.dados.obras) ||
+        !Array.isArray(backup.dados.relatorios) ||
+        !Array.isArray(backup.dados.profissionais)
+      ){
+
+        throw new Error("Arquivo de backup inválido.");
+
+      }
+
+      // Validar os dados antes de substituir os atuais.
+      const novasObras = backup.dados.obras;
+      const novosRelatorios = backup.dados.relatorios;
+      const novosProfissionais = backup.dados.profissionais;
+
+      if(
+        !novasObras.every(o =>
+          o && typeof o === "object" && !Array.isArray(o)
+        ) ||
+        !novosRelatorios.every(r =>
+          r && typeof r === "object" && !Array.isArray(r)
+        ) ||
+        !novosProfissionais.every(p =>
+          typeof p === "string"
+        )
+      ){
+
+        throw new Error("Dados do backup inválidos.");
+
+      }
+
+      // Guardar o estado anterior.
+      const anteriores = {
+        obras:localStorage.getItem(KEY_OBRAS),
+        relatorios:localStorage.getItem(KEY_REL),
+        profissionais:localStorage.getItem(KEY_PROFISSIONAIS)
+      };
+
+      try{
+
+        // Gravar os dados restaurados.
+        localStorage.setItem(
+          KEY_OBRAS,
+          JSON.stringify(novasObras)
+        );
+
+        localStorage.setItem(
+          KEY_REL,
+          JSON.stringify(novosRelatorios)
+        );
+
+        localStorage.setItem(
+          KEY_PROFISSIONAIS,
+          JSON.stringify(novosProfissionais)
+        );
+
+      }catch(erroGravacao){
+
+        // Tentar recuperar os dados anteriores se houver falha.
+        try{
+
+          if(anteriores.obras === null){
+            localStorage.removeItem(KEY_OBRAS);
+          }else{
+            localStorage.setItem(KEY_OBRAS,anteriores.obras);
+          }
+
+          if(anteriores.relatorios === null){
+            localStorage.removeItem(KEY_REL);
+          }else{
+            localStorage.setItem(KEY_REL,anteriores.relatorios);
+          }
+
+          if(anteriores.profissionais === null){
+            localStorage.removeItem(KEY_PROFISSIONAIS);
+          }else{
+            localStorage.setItem(
+              KEY_PROFISSIONAIS,
+              anteriores.profissionais
+            );
+          }
+
+        }catch(erroRollback){
+
+          console.error(
+            "Não foi possível recuperar todos os dados anteriores:",
+            erroRollback
+          );
+
+        }
+
+        throw erroGravacao;
+
+      }
+
+      // Atualizar as variáveis em memória.
+      obras = novasObras;
+      relatorios = novosRelatorios;
+      profissoesSalvas = novosProfissionais;
+
+      // Atualizar as telas.
+      atualizarSugestoesProfissionais();
+      atualizar();
+
+      campo.value = "";
+
+      abrir("inicio");
+
+      alert(
+        "RESTAURAÇÃO CONCLUÍDA!\n\n" +
+        "Obras recuperadas: " + obras.length + "\n" +
+        "Relatórios recuperados: " + relatorios.length + "\n" +
+        "Profissionais recuperados: " + profissoesSalvas.length +
+        "\n\nConfira seus dados."
+      );
+
+    }catch(erro){
+
+      console.error(erro);
+
+      alert(
+        "NÃO FOI POSSÍVEL RESTAURAR O BACKUP.\n\n" +
+        "Verifique se o arquivo é um backup válido do AGX " +
+        "e se existe espaço disponível no dispositivo.\n\n" +
+        "Se o arquivo for muito grande, o armazenamento do navegador " +
+        "pode não comportar todos os dados."
+      );
+
+    }
+
+  };
+
+  leitor.onerror = function(){
+
+    alert("Erro ao ler o arquivo selecionado.");
+
+  };
+
+  leitor.readAsText(arquivo);
+
+}
+
+/* =========================================
+   11. INICIALIZAÇÃO DO SISTEMA
 ========================================= */
 
 el("dataRelatorio").value = dataHoje();
@@ -1328,19 +1669,35 @@ if(efetivoAtual.length===0){
 mostrarFotos();
 
 /* =========================================
-   11. INSTALAÇÃO PWA
+   12. INSTALAÇÃO PWA
 ========================================= */
 
 if("serviceWorker" in navigator){
+
   window.addEventListener("load",()=>{
+
     navigator.serviceWorker.register("./sw.js")
+
       .then(registro=>{
-        console.log("AGX PWA registrado:",registro.scope);
+
+        console.log(
+          "AGX PWA registrado:",
+          registro.scope
+        );
+
       })
+
       .catch(erro=>{
-        console.error("Falha ao registrar o PWA:",erro);
+
+        console.error(
+          "Falha ao registrar o PWA:",
+          erro
+        );
+
       });
+
   });
+
 }
 </script>
 
