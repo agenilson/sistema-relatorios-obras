@@ -320,6 +320,31 @@ th{color:var(--muted)}
 }
 .rel-rodape{margin-top:20px;font-size:11px;color:var(--muted);text-align:center}
 #btnInstalar{display:none}
+.aviso-edicao{
+  background:#fff7e6;
+  border:1px solid #f0d49a;
+  color:#7a5410;
+  padding:10px 12px;
+  border-radius:7px;
+  font-size:13px;
+  font-weight:bold;
+  margin-bottom:15px;
+}
+.obras-lista{display:flex;flex-direction:column;gap:10px}
+.obra-card{
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:14px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  flex-wrap:wrap;
+}
+.obra-card.editando{background:#fff7e6;border-color:#f0d49a}
+.obra-info{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 240px}
+.obra-info strong{color:var(--primary-dark);font-size:15px}
+.obra-info span{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
 .checkline{
   display:flex;
   gap:10px;
@@ -473,6 +498,7 @@ footer{
   <h2>Cadastro de obras</h2>
 
   <div class="panel">
+    <div id="avisoEdicaoObra" class="aviso-edicao" style="display:none"></div>
     <form id="formObra">
       <div class="grid">
         <div class="field">
@@ -506,7 +532,11 @@ footer{
         </div>
       </div>
 
-      <button class="action" type="submit">Salvar obra</button>
+      <div class="actions">
+        <button class="action" type="submit" id="btnSalvarObra">Salvar obra</button>
+        <button class="action secondary" type="button" id="btnCancelarObra"
+          style="display:none" onclick="cancelarEdicaoObra()">Cancelar edição</button>
+      </div>
     </form>
   </div>
 
@@ -1046,29 +1076,24 @@ function atualizar(){
   const lista = el("listaObras");
 
   lista.innerHTML = obras.length
-    ? `<div class="table-wrap">
-        <table>
-          <tr>
-            <th>Obra</th>
-            <th>Contratante</th>
-            <th>Endereço</th>
-            <th>Ação</th>
-          </tr>
-
-          ${obras.map(o=>`
-            <tr>
-              <td>${esc(o.nome)}</td>
-              <td>${esc(o.contratante)}</td>
-              <td>${esc(o.endereco)}</td>
-              <td>
-                <button type="button" class="action danger"
-                  onclick="excluirObra('${o.id}')">
-                  Excluir
-                </button>
-              </td>
-            </tr>
-          `).join("")}
-        </table>
+    ? `<div class="obras-lista">
+        ${obras.map(o=>`
+          <div class="obra-card ${o.id===obraEmEdicao?"editando":""}">
+            <div class="obra-info">
+              <strong>${esc(o.nome)}</strong>
+              ${o.contratante ? `<span>Contratante: ${esc(o.contratante)}</span>` : ""}
+              ${o.endereco ? `<span>Endereço: ${esc(o.endereco)}</span>` : ""}
+              ${o.responsavel ? `<span>Resp. técnico: ${esc(o.responsavel)}${o.crea ? " — " + esc(o.crea) : ""}</span>` : ""}
+              ${o.inicio ? `<span>Início: ${esc(dataBR(o.inicio))}</span>` : ""}
+            </div>
+            <div class="actions">
+              <button type="button" class="action"
+                onclick="editarObra('${o.id}')">✏️ Editar</button>
+              <button type="button" class="action danger"
+                onclick="excluirObra('${o.id}')">Excluir</button>
+            </div>
+          </div>
+        `).join("")}
       </div>`
     : "Nenhuma obra cadastrada.";
 
@@ -1088,11 +1113,10 @@ function atualizar(){
   mostrarRelatorios();
 }
 
-el("formObra").addEventListener("submit",async e=>{
-  e.preventDefault();
+let obraEmEdicao = null;
 
-  const obra = {
-    id:gerarId(),
+function dadosDoFormularioObra(){
+  return {
     nome:el("obraNome").value.trim(),
     contratante:el("contratante").value.trim(),
     endereco:el("endereco").value.trim(),
@@ -1100,11 +1124,93 @@ el("formObra").addEventListener("submit",async e=>{
     crea:el("crea").value.trim(),
     inicio:el("inicioObra").value
   };
+}
 
-  if(!obra.nome){
+function modoEdicaoObra(ativo,nome){
+  el("btnSalvarObra").textContent = ativo ? "Salvar alterações" : "Salvar obra";
+  el("btnCancelarObra").style.display = ativo ? "inline-block" : "none";
+  const aviso = el("avisoEdicaoObra");
+  aviso.style.display = ativo ? "block" : "none";
+  aviso.textContent = ativo ? `✏️ Editando a obra: ${nome}` : "";
+}
+
+function editarObra(id){
+  const o = obras.find(x=>x.id===id);
+  if(!o) return;
+
+  obraEmEdicao = id;
+  el("obraNome").value = o.nome || "";
+  el("contratante").value = o.contratante || "";
+  el("endereco").value = o.endereco || "";
+  el("responsavel").value = o.responsavel || "";
+  el("crea").value = o.crea || "";
+  el("inicioObra").value = o.inicio || "";
+
+  modoEdicaoObra(true,o.nome);
+  atualizar();
+
+  el("formObra").scrollIntoView({behavior:"smooth",block:"start"});
+  el("obraNome").focus({preventScroll:true});
+}
+
+function cancelarEdicaoObra(){
+  obraEmEdicao = null;
+  el("formObra").reset();
+  modoEdicaoObra(false);
+  atualizar();
+}
+
+el("formObra").addEventListener("submit",async e=>{
+  e.preventDefault();
+
+  const dados = dadosDoFormularioObra();
+
+  if(!dados.nome){
     alert("Informe o nome da obra.");
     return;
   }
+
+  // ===== Edição de obra existente =====
+  if(obraEmEdicao){
+    const idx = obras.findIndex(o=>o.id===obraEmEdicao);
+
+    if(idx < 0){
+      alert("Esta obra não foi encontrada. Ela pode ter sido excluída.");
+      cancelarEdicaoObra();
+      return;
+    }
+
+    const obrasAntes = obras;
+    const relAntes = relatorios;
+
+    obras = obras.map((o,i)=> i===idx ? {...o,...dados} : o);
+
+    // Mantém o nome da obra atualizado nos relatórios já salvos.
+    relatorios = relatorios.map(r=>
+      r.obraId===obraEmEdicao ? {...r,obra:dados.nome} : r
+    );
+
+    try{
+      await gravar();
+    }catch(err){
+      obras = obrasAntes;
+      relatorios = relAntes;
+      alert("Não foi possível salvar as alterações da obra.");
+      return;
+    }
+
+    obraEmEdicao = null;
+    e.target.reset();
+    modoEdicaoObra(false);
+    atualizar();
+    el("relatorio").innerHTML = "";
+
+    alert("Dados da obra atualizados com sucesso!");
+    return;
+  }
+
+  // ===== Cadastro de nova obra =====
+  const obra = {id:gerarId(),...dados};
 
   obras.push(obra);
 
@@ -1132,6 +1238,11 @@ async function excluirObra(id){
 
   try{
     await gravar();
+    if(obraEmEdicao===id){
+      obraEmEdicao = null;
+      el("formObra").reset();
+      modoEdicaoObra(false);
+    }
     atualizar();
   }catch(err){
     obras = anteriores;
