@@ -117,6 +117,7 @@ input,textarea,select{
   font-size:14px;
   background:white;
   color:var(--text);
+  font-family:inherit;
 }
 textarea{min-height:95px;resize:vertical}
 button.action{
@@ -140,23 +141,185 @@ th,td{
   font-size:13px;
 }
 th{color:var(--muted)}
+/* ===== FOTOS NO FORMULÁRIO ===== */
+.foto-botoes{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+  margin-bottom:12px;
+}
+.btn-foto{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  padding:16px 12px;
+  border-radius:10px;
+  background:var(--primary);
+  color:#fff;
+  font-weight:bold;
+  font-size:15px;
+  cursor:pointer;
+  text-align:center;
+  margin:0;
+  user-select:none;
+}
+.btn-foto.galeria{background:#e8eef2;color:var(--primary);border:1px solid #cfdbe3}
+.btn-foto span{font-size:22px;line-height:1}
+.input-oculto{
+  position:absolute;
+  width:1px;height:1px;
+  opacity:0;overflow:hidden;
+  pointer-events:none;
+}
+.foto-progresso{
+  font-size:13px;
+  color:var(--primary);
+  font-weight:bold;
+  min-height:18px;
+  margin-bottom:8px;
+}
+.foto-resumo{font-size:13px;color:var(--muted);margin:4px 0 12px}
 .photo-grid{
   display:grid;
-  grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
-  gap:12px;
+  grid-template-columns:repeat(auto-fill,minmax(230px,1fr));
+  gap:14px;
 }
 .photo-item{
   border:1px solid var(--border);
-  padding:8px;
-  border-radius:8px;
+  padding:10px;
+  border-radius:10px;
+  background:#fff;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
 }
-.photo-item img{
+.photo-item .foto-thumb{
   width:100%;
-  height:125px;
-  object-fit:cover;
-  border-radius:5px;
+  aspect-ratio:4/3;
+  background:#eef2f5;
+  border-radius:6px;
+  overflow:hidden;
 }
-.photo-item p{font-size:12px;overflow-wrap:anywhere}
+.photo-item .foto-thumb img{
+  width:100%;height:100%;
+  object-fit:contain;
+  display:block;
+}
+.foto-cab{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:6px;
+}
+.foto-num{font-weight:bold;color:var(--primary-dark)}
+.badge{
+  font-size:11px;
+  padding:3px 8px;
+  border-radius:20px;
+  background:var(--accent);
+  color:var(--primary-dark);
+  white-space:nowrap;
+}
+.foto-meta{font-size:12px;color:var(--muted);margin:0}
+.photo-item textarea{min-height:70px;font-size:13px}
+.foto-acoes{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:6px}
+.foto-acoes button{padding:9px 6px;font-size:13px}
+
+/* ===== RELATÓRIO ===== */
+.rel{background:#fff;border:1px solid var(--border);border-radius:12px;padding:26px;margin-bottom:16px}
+.rel-cab{
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-end;
+  gap:12px;
+  border-bottom:3px solid var(--primary);
+  padding-bottom:10px;
+  margin-bottom:16px;
+}
+.rel-cab h2{margin:0;color:var(--primary);letter-spacing:1px}
+.rel-cab .sub{font-size:12px;color:var(--muted);letter-spacing:1px}
+.rel-cab .tit{text-align:right;font-weight:bold;color:var(--primary-dark);font-size:14px}
+.rel-sec{margin-top:18px}
+.rel-sec h3{
+  background:var(--accent);
+  color:var(--primary-dark);
+  padding:7px 10px;
+  border-radius:5px;
+  font-size:13px;
+  text-transform:uppercase;
+  letter-spacing:.5px;
+  margin:0 0 10px;
+}
+.rel-info{
+  width:100%;
+  min-width:0;
+  border-collapse:collapse;
+  font-size:13px;
+}
+.rel-info th,.rel-info td{
+  border:1px solid var(--border);
+  padding:7px 9px;
+  vertical-align:top;
+}
+.rel-info th{
+  width:24%;
+  background:#f7f9fb;
+  color:var(--primary-dark);
+  font-weight:bold;
+}
+.rel-texto{font-size:13px;line-height:1.55;white-space:normal;margin:0}
+.rel-vazio{color:var(--muted);font-style:italic}
+.rel-fotos{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:14px;
+}
+.rel-foto{
+  border:1px solid var(--border);
+  border-radius:6px;
+  overflow:hidden;
+  margin:0;
+  break-inside:avoid;
+  page-break-inside:avoid;
+}
+.rel-foto .moldura{
+  aspect-ratio:4/3;
+  background:#f1f4f7;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.rel-foto img{
+  max-width:100%;
+  max-height:100%;
+  width:100%;
+  height:100%;
+  object-fit:contain;
+  display:block;
+}
+.rel-foto figcaption{
+  padding:8px 10px;
+  font-size:12px;
+  line-height:1.45;
+  border-top:1px solid var(--border);
+}
+.rel-foto figcaption b{color:var(--primary-dark)}
+.rel-foto figcaption small{display:block;color:var(--muted);margin-top:3px;font-size:11px}
+.rel-assin{
+  margin-top:50px;
+  display:flex;
+  justify-content:center;
+}
+.rel-assin div{
+  border-top:1px solid #333;
+  min-width:280px;
+  text-align:center;
+  padding-top:6px;
+  font-size:13px;
+}
+.rel-rodape{margin-top:20px;font-size:11px;color:var(--muted);text-align:center}
+#btnInstalar{display:none}
 .checkline{
   display:flex;
   gap:10px;
@@ -223,8 +386,17 @@ footer{
  .container{padding:18px 12px}
  nav button{flex:1;min-width:110px;font-size:12px}
 }
+@media(max-width:650px){
+ .rel{padding:16px}
+ .rel-fotos{grid-template-columns:1fr}
+ .rel-info th{width:38%}
+ .rel-cab{flex-direction:column;align-items:flex-start}
+ .rel-cab .tit{text-align:left}
+}
+@page{size:A4;margin:12mm}
 @media print{
-  body{background:white}
+  html,body{background:white}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   header,nav,.no-print,footer{display:none!important}
   .container{padding:0;max-width:none}
   main>.section{display:none!important}
@@ -232,34 +404,16 @@ footer{
   #historico>h2,
   #historico> .panel{display:none!important}
   #relatorio{display:block!important}
-  #relatorio .panel{
-    display:block!important;
-    break-inside:auto;
-    border:0;
-    padding:10px 0;
-  }
-  #relatorio h2,
-  #relatorio h3,
-  #relatorio p,
-  #relatorio small{
-    display:block!important;
-    visibility:visible!important;
-    color:#263e50!important;
-  }
-  #relatorio h3{
-    page-break-after:avoid;
-    break-after:avoid;
-  }
-  #relatorio img{
-    max-width:100%;
-    object-fit:contain;
-  }
-  #relatorio .photo-grid{
-    grid-template-columns:repeat(2,1fr);
-  }
-  #relatorio .photo-item{
-    break-inside:avoid;
-  }
+  .rel{border:0;padding:0;border-radius:0}
+  .rel-sec h3{break-after:avoid;page-break-after:avoid}
+  .rel-info tr{break-inside:avoid}
+  .rel-sec:not(.rel-sec-fotos){break-inside:avoid;page-break-inside:avoid}
+  .rel-sec-fotos{break-before:page;page-break-before:always}
+  /* 2 fotos por linha, 3 linhas por página (6 fotos por folha A4) */
+  .rel-fotos{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5mm 6mm}
+  .rel-foto .moldura{aspect-ratio:auto;height:56mm}
+  .rel-foto figcaption{font-size:10.5pt}
+  .rel-assin{break-inside:avoid}
 }
 </style>
 </head>
@@ -271,7 +425,10 @@ footer{
     <h1>AGX ENGENHARIA</h1>
     <small>GESTÃO • FISCALIZAÇÃO • OBRAS</small>
   </div>
-  <span class="status">● Sistema operacional</span>
+  <div class="actions">
+    <button type="button" id="btnInstalar" class="action" onclick="instalarApp()">⬇ Instalar app</button>
+    <span class="status">● Sistema operacional</span>
+  </div>
 </header>
 
 <main class="container">
@@ -508,19 +665,28 @@ footer{
 
     <div class="panel">
       <h3>6. Registro fotográfico</h3>
-      <p>Adicione fotografias na ordem desejada e escreva uma legenda para cada imagem.</p>
+      <p>Tire fotos na hora ou escolha imagens da galeria. Organize a ordem com as setas e escreva uma legenda para cada foto.</p>
 
-      <div class="field">
-        <label>Fotografar ou selecionar imagens</label>
-        <input type="file" id="fotos" accept="image/*" capture="environment" multiple>
+      <div class="foto-botoes">
+        <label class="btn-foto" for="fotoCamera"><span>📷</span> Tirar foto</label>
+        <label class="btn-foto galeria" for="fotoGaleria"><span>🖼️</span> Escolher da galeria</label>
       </div>
+
+      <!-- Câmera: abre direto a câmera traseira -->
+      <input type="file" id="fotoCamera" class="input-oculto" accept="image/*" capture="environment">
+      <!-- Galeria: sem "capture", permite escolher várias fotos já salvas -->
+      <input type="file" id="fotoGaleria" class="input-oculto" accept="image/*" multiple>
+
+      <div id="fotoProgresso" class="foto-progresso"></div>
+      <div id="fotoResumo" class="foto-resumo"></div>
 
       <div id="listaFotos" class="photo-grid"></div>
 
       <p>
         <small>
-          O horário registrado é o momento em que a foto é adicionada ao sistema,
-          não uma comprovação independente da data original da fotografia.
+          Fotos da câmera registram o momento da captura. Fotos da galeria usam a data
+          original gravada no arquivo (quando disponível); caso contrário, aparece a data
+          em que a foto foi adicionada ao sistema.
         </small>
       </p>
     </div>
@@ -654,10 +820,109 @@ function carregar(chave){
   }
 }
 
-let obras = carregar(KEY_OBRAS);
-let relatorios = carregar(KEY_REL);
-let profissoesSalvas = carregar(KEY_PROFISSIONAIS)
-  .filter(p => typeof p === "string");
+let obras = [];
+let relatorios = [];
+let profissoesSalvas = [];
+
+/*
+  Os dados ficam no IndexedDB do navegador, que comporta muito mais
+  fotografias que o localStorage (limitado a ~5 MB). Na primeira
+  execução desta versão, os dados antigos do localStorage são copiados
+  automaticamente para o IndexedDB.
+*/
+const DB_NOME = "agx_obras_db";
+const DB_STORE = "dados";
+const KEY_MIGRADO = "agx_migrado_idb";
+let usarLocalStorage = !("indexedDB" in window);
+let dbPromessa = null;
+
+function abrirDB(){
+  if(!dbPromessa){
+    dbPromessa = new Promise((resolve,reject)=>{
+      const req = indexedDB.open(DB_NOME,1);
+      req.onupgradeneeded = ()=>{
+        if(!req.result.objectStoreNames.contains(DB_STORE)){
+          req.result.createObjectStore(DB_STORE);
+        }
+      };
+      req.onsuccess = ()=>{
+        const db = req.result;
+        // Fecha a conexão se outra aba/versão precisar atualizar o banco.
+        db.onversionchange = ()=>{ db.close(); dbPromessa = null; };
+        resolve(db);
+      };
+      req.onerror = ()=>reject(req.error);
+      req.onblocked = ()=>reject(new Error("Banco de dados bloqueado"));
+    });
+  }
+  return dbPromessa;
+}
+
+async function idbLer(chave){
+  const db = await abrirDB();
+  return new Promise((resolve,reject)=>{
+    const req = db.transaction(DB_STORE,"readonly")
+      .objectStore(DB_STORE).get(chave);
+    req.onsuccess = ()=>resolve(req.result);
+    req.onerror = ()=>reject(req.error);
+  });
+}
+
+async function idbGravar(pares){
+  const db = await abrirDB();
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction(DB_STORE,"readwrite");
+    const store = tx.objectStore(DB_STORE);
+    Object.entries(pares).forEach(([k,v])=>store.put(v,k));
+    tx.oncomplete = ()=>resolve();
+    tx.onerror = ()=>reject(tx.error);
+    tx.onabort = ()=>reject(tx.error || new Error("Gravação cancelada"));
+  });
+}
+
+async function carregarDados(){
+  if(!usarLocalStorage){
+    try{
+      const jaMigrado = localStorage.getItem(KEY_MIGRADO) === "1";
+      const o = await idbLer(KEY_OBRAS);
+
+      if(o === undefined && !jaMigrado){
+        // Primeira execução: trazer os dados antigos do localStorage.
+        obras = carregar(KEY_OBRAS);
+        relatorios = carregar(KEY_REL);
+        profissoesSalvas = carregar(KEY_PROFISSIONAIS);
+        await idbGravar({
+          [KEY_OBRAS]:obras,
+          [KEY_REL]:relatorios,
+          [KEY_PROFISSIONAIS]:profissoesSalvas
+        });
+        try{ localStorage.setItem(KEY_MIGRADO,"1"); }catch(e){}
+      }else{
+        obras = Array.isArray(o) ? o : [];
+        const r = await idbLer(KEY_REL);
+        const p = await idbLer(KEY_PROFISSIONAIS);
+        relatorios = Array.isArray(r) ? r : [];
+        profissoesSalvas = Array.isArray(p) ? p : [];
+      }
+    }catch(err){
+      console.warn("IndexedDB indisponível, usando localStorage.",err);
+      usarLocalStorage = true;
+    }
+  }
+
+  if(usarLocalStorage){
+    obras = carregar(KEY_OBRAS);
+    relatorios = carregar(KEY_REL);
+    profissoesSalvas = carregar(KEY_PROFISSIONAIS);
+  }
+
+  profissoesSalvas = profissoesSalvas.filter(p => typeof p === "string");
+
+  // Pede ao navegador para não apagar os dados automaticamente.
+  if(navigator.storage && navigator.storage.persist){
+    navigator.storage.persist().catch(()=>{});
+  }
+}
 
 let fotosAtuais = [];
 let efetivoAtual = [];
@@ -693,7 +958,16 @@ function esc(v){
   }[c]));
 }
 
-function gravar(){
+async function gravar(){
+  if(!usarLocalStorage){
+    await idbGravar({
+      [KEY_OBRAS]:obras,
+      [KEY_REL]:relatorios,
+      [KEY_PROFISSIONAIS]:profissoesSalvas
+    });
+    return;
+  }
+
   localStorage.setItem(KEY_OBRAS,JSON.stringify(obras));
   localStorage.setItem(KEY_REL,JSON.stringify(relatorios));
   localStorage.setItem(KEY_PROFISSIONAIS,JSON.stringify(profissoesSalvas));
@@ -814,7 +1088,7 @@ function atualizar(){
   mostrarRelatorios();
 }
 
-el("formObra").addEventListener("submit",e=>{
+el("formObra").addEventListener("submit",async e=>{
   e.preventDefault();
 
   const obra = {
@@ -835,7 +1109,7 @@ el("formObra").addEventListener("submit",e=>{
   obras.push(obra);
 
   try{
-    gravar();
+    await gravar();
   }catch(err){
     obras.pop();
     alert("Não foi possível salvar a obra no armazenamento.");
@@ -848,7 +1122,7 @@ el("formObra").addEventListener("submit",e=>{
   alert("Obra cadastrada com sucesso!");
 });
 
-function excluirObra(id){
+async function excluirObra(id){
   if(!confirm("Excluir esta obra? Os relatórios existentes serão mantidos.")){
     return;
   }
@@ -857,7 +1131,7 @@ function excluirObra(id){
   obras = obras.filter(o=>o.id!==id);
 
   try{
-    gravar();
+    await gravar();
     atualizar();
   }catch(err){
     obras = anteriores;
@@ -976,92 +1250,284 @@ function lerImagem(arquivo){
   });
 }
 
-async function compactarImagem(arquivo){
-  const dados = await lerImagem(arquivo);
-
-  return new Promise(resolve=>{
+function carregarImg(src){
+  return new Promise((resolve,reject)=>{
     const img = new Image();
-
-    img.onload = ()=>{
-      try{
-        const limite = 1400;
-        const escala = Math.min(
-          1,
-          limite / Math.max(img.width,img.height)
-        );
-
-        const canvas = document.createElement("canvas");
-
-        canvas.width = Math.round(img.width*escala);
-        canvas.height = Math.round(img.height*escala);
-
-        const ctx = canvas.getContext("2d");
-
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0,0,canvas.width,canvas.height);
-
-        ctx.drawImage(img,0,0,canvas.width,canvas.height);
-
-        resolve(canvas.toDataURL("image/jpeg",0.75));
-      }catch(err){
-        resolve(dados);
-      }
-    };
-
-    img.onerror = ()=>resolve(dados);
-    img.src = dados;
+    img.onload = ()=>resolve(img);
+    img.onerror = ()=>reject(new Error("Imagem inválida"));
+    img.src = src;
   });
 }
 
-el("fotos").addEventListener("change",async e=>{
-  const arquivos = Array.from(e.target.files || []);
+/*
+  Reduz a foto para no máximo 1600 px no maior lado e converte para JPEG.
+  Fotos da galeria costumam ter 4000 px ou mais; sem isso o relatório
+  ficaria pesado demais.
+*/
+async function compactarImagem(arquivo){
+  let url = null;
+  let img;
 
-  for(const arquivo of arquivos){
-    if(!arquivo.type.startsWith("image/")){
-      continue;
+  try{
+    url = URL.createObjectURL(arquivo);
+    img = await carregarImg(url);
+  }catch(err){
+    // Alguns navegadores antigos: tentar via base64.
+    img = await carregarImg(await lerImagem(arquivo));
+  }finally{
+    if(url) setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+
+  const limite = 1600;
+  const largura = img.naturalWidth || img.width;
+  const altura = img.naturalHeight || img.height;
+
+  if(!largura || !altura){
+    throw new Error("Imagem sem dimensões");
+  }
+
+  const escala = Math.min(1, limite / Math.max(largura,altura));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(largura*escala);
+  canvas.height = Math.round(altura*escala);
+
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(img,0,0,canvas.width,canvas.height);
+
+  return {
+    dados:canvas.toDataURL("image/jpeg",0.8),
+    largura:canvas.width,
+    altura:canvas.height
+  };
+}
+
+/*
+  Lê a data original da foto (EXIF DateTimeOriginal) em arquivos JPEG.
+  Retorna "dd/mm/aaaa hh:mm" ou null.
+*/
+async function lerDataExif(arquivo){
+  try{
+    const ehJpeg =
+      /jpe?g/i.test(arquivo.type) || /\.jpe?g$/i.test(arquivo.name || "");
+    if(!ehJpeg) return null;
+
+    const buf = await arquivo.slice(0,262144).arrayBuffer();
+    const v = new DataView(buf);
+
+    if(v.getUint16(0) !== 0xFFD8) return null;
+
+    let pos = 2;
+
+    while(pos + 4 < v.byteLength){
+      const marcador = v.getUint16(pos);
+
+      if((marcador & 0xFF00) !== 0xFF00) return null;
+      if(marcador === 0xFFDA) return null;
+
+      const tam = v.getUint16(pos+2);
+
+      if(marcador === 0xFFE1 && v.getUint32(pos+4) === 0x45786966){
+        return lerDataTiff(v,pos+10);
+      }
+
+      pos += 2 + tam;
     }
+  }catch(err){
+    // Arquivo sem EXIF ou corrompido: segue sem data original.
+  }
+
+  return null;
+}
+
+function lerDataTiff(v,base){
+  const le = v.getUint16(base) === 0x4949;
+  const u16 = o=>v.getUint16(base+o,le);
+  const u32 = o=>v.getUint32(base+o,le);
+
+  const lerIFD = ifd=>{
+    const tags = {};
+    const n = u16(ifd);
+    for(let i=0;i<n;i++){
+      const e = ifd + 2 + i*12;
+      tags[u16(e)] = {tipo:u16(e+2),qtd:u32(e+4),valor:e+8};
+    }
+    return tags;
+  };
+
+  const texto = tag=>{
+    if(!tag || tag.tipo !== 2) return null;
+    const ini = tag.qtd > 4 ? u32(tag.valor) : tag.valor;
+    let s = "";
+    for(let i=0;i<tag.qtd-1;i++){
+      s += String.fromCharCode(v.getUint8(base+ini+i));
+    }
+    return s;
+  };
+
+  const ifd0 = lerIFD(u32(4));
+  let data = null;
+
+  if(ifd0[0x8769]){
+    const exif = lerIFD(u32(ifd0[0x8769].valor));
+    data = texto(exif[0x9003]) || texto(exif[0x9004]);
+  }
+
+  data = data || texto(ifd0[0x0132]);
+
+  const m = data && data.match(/^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2})/);
+
+  if(!m || m[1] === "0000") return null;
+
+  return `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}`;
+}
+
+function agoraFormatado(){
+  return new Date().toLocaleString("pt-BR",{
+    day:"2-digit",month:"2-digit",year:"numeric",
+    hour:"2-digit",minute:"2-digit"
+  });
+}
+
+async function adicionarFotos(arquivos,origem){
+  const lista = Array.from(arquivos || []).filter(a=>
+    (a.type || "").startsWith("image/") ||
+    /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i.test(a.name || "")
+  );
+
+  if(!lista.length) return;
+
+  const progresso = el("fotoProgresso");
+  const falhas = [];
+
+  for(let i=0;i<lista.length;i++){
+    const arquivo = lista[i];
+
+    progresso.textContent = lista.length > 1
+      ? `Processando foto ${i+1} de ${lista.length}...`
+      : "Processando foto...";
 
     try{
-      const dados = await compactarImagem(arquivo);
+      const dataOriginal = origem === "galeria"
+        ? await lerDataExif(arquivo)
+        : null;
+
+      const img = await compactarImagem(arquivo);
+      const agora = agoraFormatado();
 
       fotosAtuais.push({
-        dados,
+        id:gerarId(),
+        dados:img.dados,
+        largura:img.largura,
+        altura:img.altura,
         legenda:"",
-        horario:new Date().toLocaleString("pt-BR")
+        origem:origem,
+        // Câmera: momento da captura. Galeria: data do EXIF, se houver.
+        dataFoto: origem === "camera" ? agora : dataOriginal,
+        horario:agora
       });
+
+      mostrarFotos();
     }catch(err){
-      alert("Não foi possível carregar uma das fotografias.");
+      console.error(err);
+      falhas.push(arquivo.name || `arquivo ${i+1}`);
     }
   }
 
-  e.target.value = "";
+  progresso.textContent = "";
   mostrarFotos();
+
+  if(falhas.length){
+    alert(
+      "Não foi possível carregar " +
+      (falhas.length === 1 ? "esta imagem" : "estas imagens") +
+      ":\n\n" + falhas.join("\n") +
+      "\n\nO formato pode não ser suportado pelo navegador " +
+      "(ex.: HEIC). Tente exportar a foto como JPG."
+    );
+  }
+}
+
+el("fotoCamera").addEventListener("change",async e=>{
+  const arquivos = Array.from(e.target.files || []);
+  e.target.value = "";
+  await adicionarFotos(arquivos,"camera");
 });
 
+el("fotoGaleria").addEventListener("change",async e=>{
+  const arquivos = Array.from(e.target.files || []);
+  e.target.value = "";
+  await adicionarFotos(arquivos,"galeria");
+});
+
+function numFoto(i){
+  return String(i+1).padStart(2,"0");
+}
+
+function textoDataFoto(f){
+  if(f.dataFoto) return f.dataFoto;
+  return `Adicionada em ${f.horario || "—"}`;
+}
+
+function rotuloOrigem(f){
+  if(f.origem === "camera") return "📷 Câmera";
+  if(f.origem === "galeria") return "🖼️ Galeria";
+  return "Foto";
+}
+
 function mostrarFotos(){
+  const total = fotosAtuais.length;
+
+  el("fotoResumo").textContent = total
+    ? `${total} foto${total>1?"s":""} no relatório. A ordem abaixo é a ordem em que aparecerão.`
+    : "";
+
   el("listaFotos").innerHTML = fotosAtuais.map((f,i)=>`
     <div class="photo-item">
-      <img src="${f.dados}" alt="Foto ${i+1}">
+      <div class="foto-cab">
+        <span class="foto-num">Foto ${numFoto(i)}</span>
+        <span class="badge">${rotuloOrigem(f)}</span>
+      </div>
 
-      <p>
-        <strong>Foto ${i+1}</strong><br>
-        ${esc(f.horario)}
-      </p>
+      <div class="foto-thumb">
+        <img src="${f.dados}" alt="Foto ${i+1}">
+      </div>
+
+      <p class="foto-meta">${esc(textoDataFoto(f))}</p>
 
       <textarea
-        placeholder="Descrição da fotografia"
-        oninput="fotosAtuais[${i}].legenda=this.value">${esc(f.legenda)}</textarea>
+        placeholder="Legenda: o que mostra, local, etapa do serviço..."
+        oninput="atualizarLegenda(${i},this.value)">${esc(f.legenda)}</textarea>
 
-      <button type="button"
-        class="action danger"
-        onclick="removerFoto(${i})">
-        Remover
-      </button>
+      <div class="foto-acoes">
+        <button type="button" class="action secondary"
+          onclick="moverFoto(${i},-1)" ${i===0?"disabled":""}
+          aria-label="Mover para antes">◀ Antes</button>
+        <button type="button" class="action secondary"
+          onclick="moverFoto(${i},1)" ${i===total-1?"disabled":""}
+          aria-label="Mover para depois">Depois ▶</button>
+        <button type="button" class="action danger"
+          onclick="removerFoto(${i})">Remover</button>
+      </div>
     </div>
   `).join("");
 }
 
+function atualizarLegenda(i,valor){
+  if(fotosAtuais[i]) fotosAtuais[i].legenda = valor;
+}
+
+function moverFoto(i,direcao){
+  const j = i + direcao;
+  if(j < 0 || j >= fotosAtuais.length) return;
+  [fotosAtuais[i],fotosAtuais[j]] = [fotosAtuais[j],fotosAtuais[i]];
+  mostrarFotos();
+}
+
 function removerFoto(i){
+  if(!confirm(`Remover a Foto ${numFoto(i)}?`)) return;
   fotosAtuais.splice(i,1);
   mostrarFotos();
 }
@@ -1070,7 +1536,7 @@ function removerFoto(i){
    6. SALVAMENTO DO DIÁRIO DE OBRA
 ========================================= */
 
-el("formDiario").addEventListener("submit",e=>{
+el("formDiario").addEventListener("submit",async e=>{
   e.preventDefault();
 
   const obra = obras.find(
@@ -1132,7 +1598,7 @@ el("formDiario").addEventListener("submit",e=>{
     },
 
     seguranca:el("seguranca").value,
-    fotos:[...fotosAtuais],
+    fotos:fotosAtuais.map(f=>({...f})),
     fiscal:el("fiscal").value,
     funcao:el("funcao").value
   };
@@ -1142,9 +1608,14 @@ el("formDiario").addEventListener("submit",e=>{
   const profissionaisAnteriores = profissoesSalvas;
   profissoesSalvas = novasProfissoes;
 
+  const btnSalvar = e.target.querySelector('button[type="submit"]');
+  if(btnSalvar){ btnSalvar.disabled = true; btnSalvar.textContent = "Salvando..."; }
+
   try{
-    gravar();
+    await gravar();
   }catch(err){
+    console.error(err);
+    if(btnSalvar){ btnSalvar.disabled = false; btnSalvar.textContent = "Salvar relatório"; }
     relatorios.pop();
     profissoesSalvas = profissionaisAnteriores;
 
@@ -1156,6 +1627,8 @@ el("formDiario").addEventListener("submit",e=>{
 
     return;
   }
+
+  if(btnSalvar){ btnSalvar.disabled = false; btnSalvar.textContent = "Salvar relatório"; }
 
   fotosAtuais = [];
   efetivoAtual = [];
@@ -1213,7 +1686,7 @@ function mostrarRelatorios(){
 
           ${[...relatorios].reverse().map(r=>`
             <tr>
-              <td>${esc(r.data)}</td>
+              <td>${esc(dataBR(r.data))}</td>
               <td>${esc(r.obra)}</td>
               <td>${totalDoRelatorio(r)}</td>
               <td>
@@ -1238,7 +1711,7 @@ function mostrarRelatorios(){
     : "Nenhum relatório registrado.";
 }
 
-function excluirRelatorio(id){
+async function excluirRelatorio(id){
   if(!confirm("Excluir definitivamente este relatório?")){
     return;
   }
@@ -1247,7 +1720,7 @@ function excluirRelatorio(id){
   relatorios = relatorios.filter(r=>r.id!==id);
 
   try{
-    gravar();
+    await gravar();
     atualizar();
     el("relatorio").innerHTML = "";
   }catch(err){
@@ -1259,6 +1732,23 @@ function excluirRelatorio(id){
 /* =========================================
    9. VISUALIZAÇÃO DO RELATÓRIO
 ========================================= */
+
+function dataBR(iso){
+  const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : String(iso || "");
+}
+
+function textoRel(v){
+  const t = String(v ?? "").trim();
+  return t
+    ? `<p class="rel-texto">${esc(t).replace(/\n/g,"<br>")}</p>`
+    : `<p class="rel-texto rel-vazio">Nada registrado.</p>`;
+}
+
+function valorRel(v){
+  const t = String(v ?? "").trim();
+  return t ? esc(t) : `<span class="rel-vazio">—</span>`;
+}
 
 function verRelatorio(id){
   const r = relatorios.find(x=>x.id===id);
@@ -1272,17 +1762,21 @@ function verRelatorio(id){
   const epi = r.epi || {};
   const fotos = Array.isArray(r.fotos) ? r.fotos : [];
 
-  const checks = Object.entries(epi)
-    .filter(([k,v])=>v)
-    .map(([k])=>({
-      capacete:"Capacete",
-      botas:"Botas de segurança",
-      luvas:"Luvas",
-      oculos:"Óculos de proteção",
-      colete:"Colete refletivo",
-      cinto:"Cinto de segurança"
-    }[k] || k))
-    .join(", ") || "Nenhum item marcado";
+  const nomesEpi = {
+    capacete:"Capacete",
+    botas:"Botas de segurança",
+    luvas:"Luvas",
+    oculos:"Óculos de proteção",
+    colete:"Colete refletivo",
+    cinto:"Cinto de segurança"
+  };
+
+  const linhasEpi = Object.keys(nomesEpi).map(k=>`
+    <tr>
+      <th>${nomesEpi[k]}</th>
+      <td>${epi[k] ? "✔ Conforme" : "— Não verificado"}</td>
+    </tr>
+  `).join("");
 
   const nomesAntigos = {
     eng:"Engenheiros",
@@ -1294,95 +1788,144 @@ function verRelatorio(id){
     outros:"Outros"
   };
 
-  let efetivoHTML = "";
-
-  if(Array.isArray(r.efetivo)){
-    efetivoHTML = r.efetivo.map(p=>`
-      <p>${esc(p.nome)}: ${Number(p.quantidade)||0}</p>
-    `).join("");
-  }else{
-    efetivoHTML = Object.entries(r.efetivo || {})
-      .map(([k,v])=>`
-        <p>${esc(nomesAntigos[k]||k)}: ${Number(v)||0}</p>
-      `).join("");
-  }
+  const listaEfetivo = Array.isArray(r.efetivo)
+    ? r.efetivo.map(p=>[p.nome,Number(p.quantidade)||0])
+    : Object.entries(r.efetivo || {})
+        .map(([k,v])=>[nomesAntigos[k]||k,Number(v)||0]);
 
   const total = totalDoRelatorio(r);
+
+  const efetivoHTML = listaEfetivo.length
+    ? `<table class="rel-info">
+        <tr><th style="width:70%">Profissional / função</th><th>Quantidade</th></tr>
+        ${listaEfetivo.map(([n,q])=>`
+          <tr><td>${esc(n)}</td><td>${q}</td></tr>
+        `).join("")}
+        <tr><th>Total de trabalhadores</th><th>${total}</th></tr>
+      </table>`
+    : `<p class="rel-texto rel-vazio">Nenhum profissional registrado.</p>`;
+
+  const fotosHTML = fotos.length
+    ? `<div class="rel-fotos">
+        ${fotos.map((f,i)=>{
+          const data = f.dataFoto
+            ? `Data da foto: ${esc(f.dataFoto)}`
+            : `Adicionada em: ${esc(f.horario || "—")}`;
+          const origem = f.origem === "camera"
+            ? " · Câmera"
+            : f.origem === "galeria" ? " · Galeria" : "";
+          const legenda = String(f.legenda || "").trim();
+
+          return `
+            <figure class="rel-foto">
+              <div class="moldura">
+                <img src="${f.dados}" alt="Foto ${i+1}">
+              </div>
+              <figcaption>
+                <b>Foto ${numFoto(i)}</b>${legenda ? " — " + esc(legenda) : ""}
+                <small>${data}${origem}</small>
+              </figcaption>
+            </figure>`;
+        }).join("")}
+      </div>`
+    : `<p class="rel-texto rel-vazio">Nenhuma fotografia registrada.</p>`;
 
   const area = el("relatorio");
 
   area.innerHTML = `
-    <div class="panel">
+    <div class="rel">
 
-      <h2>AGX ENGENHARIA</h2>
-      <h3>RELATÓRIO DIÁRIO DE OBRA</h3>
-      <hr>
-
-      <p><b>Obra:</b> ${esc(r.obra)}</p>
-      <p><b>Contratante:</b> ${esc(o.contratante)}</p>
-      <p><b>Endereço:</b> ${esc(o.endereco)}</p>
-      <p><b>Responsável técnico:</b> ${esc(o.responsavel)} — ${esc(o.crea)}</p>
-
-      <p>
-        <b>Data:</b> ${esc(r.data)}
-        |
-        <b>Turno:</b> ${esc(r.turno)}
-        |
-        <b>Clima:</b> ${esc(r.clima)}
-      </p>
-
-      <hr>
-
-      <h3>Empreiteiros</h3>
-
-      <p>
-        <b>Empreiteiro:</b>
-        ${esc(r.empreiteiro)} — ${esc(r.respEmpreiteiro)}
-      </p>
-
-      <p>
-        <b>Subempreiteiro:</b>
-        ${esc(r.subempreiteiro)} — ${esc(r.respSub)}
-      </p>
-
-      <h3>Efetivo</h3>
-
-      ${efetivoHTML || "<p>Nenhum profissional registrado.</p>"}
-
-      <p><b>Total de trabalhadores: ${total}</b></p>
-
-      <h3>Serviços executados</h3>
-      <p>${esc(r.servicos).replace(/\n/g,"<br>")}</p>
-
-      <h3>Planejamento para o próximo dia</h3>
-      <p>${esc(r.planejamento).replace(/\n/g,"<br>")}</p>
-
-      <h3>Ocorrências</h3>
-      <p>${esc(r.ocorrencias).replace(/\n/g,"<br>")}</p>
-
-      <h3>Segurança e EPI</h3>
-      <p>Itens verificados: ${esc(checks)}</p>
-      <p>${esc(r.seguranca).replace(/\n/g,"<br>")}</p>
-
-      <h3>Registro fotográfico</h3>
-
-      <div class="photo-grid">
-        ${fotos.map((f,i)=>`
-          <div class="photo-item">
-            <img src="${f.dados}" alt="Foto ${i+1}">
-            <p><b>Foto ${i+1}:</b> ${esc(f.legenda)}</p>
-            <small>${esc(f.horario)}</small>
-          </div>
-        `).join("")}
+      <div class="rel-cab">
+        <div>
+          <h2>AGX ENGENHARIA</h2>
+          <div class="sub">GESTÃO • FISCALIZAÇÃO • OBRAS</div>
+        </div>
+        <div class="tit">
+          RELATÓRIO DIÁRIO DE OBRA<br>
+          <span style="font-weight:normal;color:var(--muted)">${esc(dataBR(r.data))}</span>
+        </div>
       </div>
 
-      <h3>Responsável pelo relatório</h3>
-      <p>${esc(r.fiscal)} — ${esc(r.funcao)}</p>
+      <div class="rel-sec">
+        <h3>1. Identificação da obra</h3>
+        <table class="rel-info">
+          <tr><th>Obra</th><td colspan="3">${valorRel(r.obra)}</td></tr>
+          <tr><th>Contratante</th><td colspan="3">${valorRel(o.contratante)}</td></tr>
+          <tr><th>Endereço</th><td colspan="3">${valorRel(o.endereco)}</td></tr>
+          <tr>
+            <th>Responsável técnico</th>
+            <td colspan="3">${valorRel(o.responsavel)}${o.crea ? " — " + esc(o.crea) : ""}</td>
+          </tr>
+          <tr>
+            <th>Data</th><td>${valorRel(dataBR(r.data))}</td>
+            <th>Turno</th><td>${valorRel(r.turno)}</td>
+          </tr>
+          <tr><th>Clima</th><td colspan="3">${valorRel(r.clima)}</td></tr>
+        </table>
+      </div>
 
-      <br><br>
+      <div class="rel-sec">
+        <h3>2. Empreiteiros</h3>
+        <table class="rel-info">
+          <tr><th>Empreiteiro</th><td>${valorRel(r.empreiteiro)}</td></tr>
+          <tr><th>Responsável</th><td>${valorRel(r.respEmpreiteiro)}</td></tr>
+          <tr><th>Subempreiteiro</th><td>${valorRel(r.subempreiteiro)}</td></tr>
+          <tr><th>Responsável</th><td>${valorRel(r.respSub)}</td></tr>
+        </table>
+      </div>
 
-      <p>__________________________________</p>
-      <p>Assinatura do responsável</p>
+      <div class="rel-sec">
+        <h3>3. Efetivo presente</h3>
+        ${efetivoHTML}
+      </div>
+
+      <div class="rel-sec">
+        <h3>4. Serviços executados</h3>
+        ${textoRel(r.servicos)}
+      </div>
+
+      <div class="rel-sec">
+        <h3>5. Planejamento para o próximo dia</h3>
+        ${textoRel(r.planejamento)}
+      </div>
+
+      <div class="rel-sec">
+        <h3>6. Ocorrências e observações</h3>
+        ${textoRel(r.ocorrencias)}
+      </div>
+
+      <div class="rel-sec">
+        <h3>7. Segurança e EPI</h3>
+        <table class="rel-info">${linhasEpi}</table>
+        <div style="margin-top:8px">
+          <b style="font-size:13px">Não conformidades:</b>
+          ${textoRel(r.seguranca)}
+        </div>
+      </div>
+
+      <div class="rel-sec ${fotos.length ? "rel-sec-fotos" : ""}">
+        <h3>8. Registro fotográfico${fotos.length ? ` — ${fotos.length} foto${fotos.length>1?"s":""}` : ""}</h3>
+        ${fotosHTML}
+      </div>
+
+      <div class="rel-sec">
+        <h3>9. Responsável pelo relatório</h3>
+        <table class="rel-info">
+          <tr><th>Nome</th><td>${valorRel(r.fiscal)}</td></tr>
+          <tr><th>Função</th><td>${valorRel(r.funcao)}</td></tr>
+        </table>
+
+        <div class="rel-assin">
+          <div>
+            ${r.fiscal ? esc(r.fiscal) + "<br>" : ""}
+            Assinatura do responsável
+          </div>
+        </div>
+      </div>
+
+      <div class="rel-rodape">
+        AGX Engenharia — Relatório diário de obra · ${esc(r.obra)} · ${esc(dataBR(r.data))}
+      </div>
 
     </div>
 
@@ -1401,7 +1944,9 @@ function verRelatorio(id){
 
   abrir("historico",document.querySelectorAll("nav button")[3]);
 
-  window.scrollTo(0,0);
+  setTimeout(()=>{
+    area.scrollIntoView({behavior:"smooth",block:"start"});
+  },50);
 }
 
 function fecharRelatorio(){
@@ -1420,6 +1965,7 @@ function exportarBackup(){
     const backup = {
       sistema:"AGX Engenharia",
       versao:1,
+      versaoApp:2,
       data:new Date().toISOString(),
 
       dados:{
@@ -1501,7 +2047,7 @@ function restaurarBackup(){
 
   const leitor = new FileReader();
 
-  leitor.onload = function(){
+  leitor.onload = async function(){
 
     try{
 
@@ -1543,74 +2089,28 @@ function restaurarBackup(){
 
       }
 
-      // Guardar o estado anterior.
+      // Guardar o estado anterior para desfazer em caso de falha.
       const anteriores = {
-        obras:localStorage.getItem(KEY_OBRAS),
-        relatorios:localStorage.getItem(KEY_REL),
-        profissionais:localStorage.getItem(KEY_PROFISSIONAIS)
+        obras:obras,
+        relatorios:relatorios,
+        profissionais:profissoesSalvas
       };
 
-      try{
-
-        // Gravar os dados restaurados.
-        localStorage.setItem(
-          KEY_OBRAS,
-          JSON.stringify(novasObras)
-        );
-
-        localStorage.setItem(
-          KEY_REL,
-          JSON.stringify(novosRelatorios)
-        );
-
-        localStorage.setItem(
-          KEY_PROFISSIONAIS,
-          JSON.stringify(novosProfissionais)
-        );
-
-      }catch(erroGravacao){
-
-        // Tentar recuperar os dados anteriores se houver falha.
-        try{
-
-          if(anteriores.obras === null){
-            localStorage.removeItem(KEY_OBRAS);
-          }else{
-            localStorage.setItem(KEY_OBRAS,anteriores.obras);
-          }
-
-          if(anteriores.relatorios === null){
-            localStorage.removeItem(KEY_REL);
-          }else{
-            localStorage.setItem(KEY_REL,anteriores.relatorios);
-          }
-
-          if(anteriores.profissionais === null){
-            localStorage.removeItem(KEY_PROFISSIONAIS);
-          }else{
-            localStorage.setItem(
-              KEY_PROFISSIONAIS,
-              anteriores.profissionais
-            );
-          }
-
-        }catch(erroRollback){
-
-          console.error(
-            "Não foi possível recuperar todos os dados anteriores:",
-            erroRollback
-          );
-
-        }
-
-        throw erroGravacao;
-
-      }
-
-      // Atualizar as variáveis em memória.
       obras = novasObras;
       relatorios = novosRelatorios;
       profissoesSalvas = novosProfissionais;
+
+      try{
+        await gravar();
+      }catch(erroGravacao){
+        obras = anteriores.obras;
+        relatorios = anteriores.relatorios;
+        profissoesSalvas = anteriores.profissionais;
+        try{ await gravar(); }catch(erroRollback){
+          console.error("Não foi possível recuperar os dados anteriores:",erroRollback);
+        }
+        throw erroGravacao;
+      }
 
       // Atualizar as telas.
       atualizarSugestoesProfissionais();
@@ -1660,17 +2160,50 @@ function restaurarBackup(){
 
 el("dataRelatorio").value = dataHoje();
 
-atualizar();
-
 if(efetivoAtual.length===0){
   adicionarProfissional();
 }
 
 mostrarFotos();
 
+carregarDados()
+  .catch(err=>console.error("Erro ao carregar dados:",err))
+  .finally(()=>{
+    atualizarSugestoesProfissionais();
+    atualizar();
+  });
+
 /* =========================================
    12. INSTALAÇÃO PWA
 ========================================= */
+
+let eventoInstalacao = null;
+
+window.addEventListener("beforeinstallprompt",e=>{
+  e.preventDefault();
+  eventoInstalacao = e;
+  el("btnInstalar").style.display = "inline-block";
+});
+
+window.addEventListener("appinstalled",()=>{
+  eventoInstalacao = null;
+  el("btnInstalar").style.display = "none";
+});
+
+async function instalarApp(){
+  if(!eventoInstalacao){
+    alert(
+      "Para instalar: abra o menu do navegador (⋮ no Chrome ou " +
+      "Compartilhar no iPhone) e toque em \"Instalar app\" ou " +
+      "\"Adicionar à tela inicial\"."
+    );
+    return;
+  }
+  eventoInstalacao.prompt();
+  await eventoInstalacao.userChoice.catch(()=>{});
+  eventoInstalacao = null;
+  el("btnInstalar").style.display = "none";
+}
 
 if("serviceWorker" in navigator){
 
