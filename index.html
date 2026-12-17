@@ -331,6 +331,15 @@ th{color:var(--muted)}
   margin-bottom:15px;
 }
 .obras-lista{display:flex;flex-direction:column;gap:10px}
+.empresa-bloco{
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:14px;
+  margin-bottom:14px;
+  background:#fafcfd;
+}
+.empresa-bloco .grid{margin-top:4px}
+.empresa-grupo h4{margin:14px 0 8px;font-size:14px;color:var(--primary-dark)}
 .obra-card{
   border:1px solid var(--border);
   border-radius:10px;
@@ -544,6 +553,12 @@ footer{
     <h3>Obras cadastradas</h3>
     <div id="listaObras" class="empty">Nenhuma obra cadastrada.</div>
   </div>
+
+  <div class="panel">
+    <h3>Empreiteiros e subempreiteiros cadastrados</h3>
+    <p class="foto-resumo">Para cadastrar, use o Diário de obra (seção 2). Para alterar o responsável, selecione a empresa lá, mude o nome do responsável e toque em "Salvar na lista".</p>
+    <div id="listaEmpresas" class="empty">Nenhuma empresa cadastrada.</div>
+  </div>
 </section>
 
 <!-- DIÁRIO DE OBRA -->
@@ -593,28 +608,56 @@ footer{
 
     <div class="panel">
       <h3>2. Empreiteiro e subempreiteiro</h3>
+      <p class="foto-resumo">Escolha uma empresa já cadastrada ou cadastre uma nova. Empresas novas são salvas na lista automaticamente ao salvar o relatório.</p>
 
-      <div class="grid">
+      <div class="empresa-bloco">
         <div class="field">
           <label>Empreiteiro</label>
-          <input id="empreiteiro" placeholder="Nome da empresa">
+          <select id="sel_empreiteiro" onchange="escolherEmpresa('empreiteiro',this.value)"></select>
         </div>
 
-        <div class="field">
-          <label>Responsável pelo empreiteiro</label>
-          <input id="respEmpreiteiro" placeholder="Nome">
+        <div class="grid">
+          <div class="field">
+            <label>Nome da empresa</label>
+            <input id="empreiteiro" placeholder="Nome da empresa"
+              oninput="sincronizarSelecaoEmpresa('empreiteiro')">
+          </div>
+
+          <div class="field">
+            <label>Responsável</label>
+            <input id="respEmpreiteiro" placeholder="Nome do responsável">
+          </div>
         </div>
 
+        <button type="button" class="action secondary" onclick="salvarEmpresaDoFormulario('empreiteiro')">
+          💾 Salvar empreiteiro na lista
+        </button>
+      </div>
+
+      <div class="empresa-bloco">
         <div class="field">
           <label>Subempreiteiro</label>
-          <input id="subempreiteiro" placeholder="Nome da empresa">
+          <select id="sel_subempreiteiro" onchange="escolherEmpresa('subempreiteiro',this.value)"></select>
         </div>
 
-        <div class="field">
-          <label>Responsável pelo subempreiteiro</label>
-          <input id="respSub" placeholder="Nome">
+        <div class="grid">
+          <div class="field">
+            <label>Nome da empresa</label>
+            <input id="subempreiteiro" placeholder="Nome da empresa"
+              oninput="sincronizarSelecaoEmpresa('subempreiteiro')">
+          </div>
+
+          <div class="field">
+            <label>Responsável</label>
+            <input id="respSub" placeholder="Nome do responsável">
+          </div>
         </div>
+
+        <button type="button" class="action secondary" onclick="salvarEmpresaDoFormulario('subempreiteiro')">
+          💾 Salvar subempreiteiro na lista
+        </button>
       </div>
+
     </div>
 
     <div class="panel">
@@ -840,6 +883,7 @@ footer{
 const KEY_OBRAS = "agx_obras_v1";
 const KEY_REL = "agx_relatorios_v1";
 const KEY_PROFISSIONAIS = "agx_profissoes_v1";
+const KEY_EMPRESAS = "agx_empresas_v1";
 
 function carregar(chave){
   try{
@@ -853,6 +897,8 @@ function carregar(chave){
 let obras = [];
 let relatorios = [];
 let profissoesSalvas = [];
+// Empreiteiros e subempreiteiros: {id, tipo:"empreiteiro"|"subempreiteiro", nome, responsavel}
+let empresasSalvas = [];
 
 /*
   Os dados ficam no IndexedDB do navegador, que comporta muito mais
@@ -921,16 +967,20 @@ async function carregarDados(){
         obras = carregar(KEY_OBRAS);
         relatorios = carregar(KEY_REL);
         profissoesSalvas = carregar(KEY_PROFISSIONAIS);
+        empresasSalvas = carregar(KEY_EMPRESAS);
         await idbGravar({
           [KEY_OBRAS]:obras,
           [KEY_REL]:relatorios,
-          [KEY_PROFISSIONAIS]:profissoesSalvas
+          [KEY_PROFISSIONAIS]:profissoesSalvas,
+          [KEY_EMPRESAS]:empresasSalvas
         });
         try{ localStorage.setItem(KEY_MIGRADO,"1"); }catch(e){}
       }else{
         obras = Array.isArray(o) ? o : [];
         const r = await idbLer(KEY_REL);
         const p = await idbLer(KEY_PROFISSIONAIS);
+        const emp = await idbLer(KEY_EMPRESAS);
+        empresasSalvas = Array.isArray(emp) ? emp : [];
         relatorios = Array.isArray(r) ? r : [];
         profissoesSalvas = Array.isArray(p) ? p : [];
       }
@@ -944,9 +994,14 @@ async function carregarDados(){
     obras = carregar(KEY_OBRAS);
     relatorios = carregar(KEY_REL);
     profissoesSalvas = carregar(KEY_PROFISSIONAIS);
+    empresasSalvas = carregar(KEY_EMPRESAS);
   }
 
   profissoesSalvas = profissoesSalvas.filter(p => typeof p === "string");
+  empresasSalvas = empresasSalvas.filter(e =>
+    e && typeof e === "object" && typeof e.nome === "string" &&
+    (e.tipo === "empreiteiro" || e.tipo === "subempreiteiro")
+  );
 
   // Pede ao navegador para não apagar os dados automaticamente.
   if(navigator.storage && navigator.storage.persist){
@@ -993,7 +1048,8 @@ async function gravar(){
     await idbGravar({
       [KEY_OBRAS]:obras,
       [KEY_REL]:relatorios,
-      [KEY_PROFISSIONAIS]:profissoesSalvas
+      [KEY_PROFISSIONAIS]:profissoesSalvas,
+      [KEY_EMPRESAS]:empresasSalvas
     });
     return;
   }
@@ -1001,6 +1057,7 @@ async function gravar(){
   localStorage.setItem(KEY_OBRAS,JSON.stringify(obras));
   localStorage.setItem(KEY_REL,JSON.stringify(relatorios));
   localStorage.setItem(KEY_PROFISSIONAIS,JSON.stringify(profissoesSalvas));
+  localStorage.setItem(KEY_EMPRESAS,JSON.stringify(empresasSalvas));
 }
 
 /* =========================================
@@ -1111,6 +1168,7 @@ function atualizar(){
   }
 
   mostrarRelatorios();
+  renderizarListaEmpresas();
 }
 
 let obraEmEdicao = null;
@@ -1344,6 +1402,186 @@ function renderizarEfetivo(){
   `).join("");
 
   atualizarTotalEfetivo();
+}
+
+/* =========================================
+   4B. EMPREITEIROS E SUBEMPREITEIROS
+========================================= */
+
+const CAMPOS_EMPRESA = {
+  empreiteiro:{nome:"empreiteiro",resp:"respEmpreiteiro",rotulo:"empreiteiro"},
+  subempreiteiro:{nome:"subempreiteiro",resp:"respSub",rotulo:"subempreiteiro"}
+};
+
+function chaveNome(n){
+  return String(n || "").trim().toLowerCase();
+}
+
+function empresasDoTipo(tipo){
+  return empresasSalvas
+    .filter(e=>e.tipo===tipo)
+    .sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR"));
+}
+
+function renderizarSelecaoEmpresas(){
+  Object.keys(CAMPOS_EMPRESA).forEach(tipo=>{
+    const sel = el("sel_"+tipo);
+    if(!sel) return;
+    const lista = empresasDoTipo(tipo);
+    const rot = CAMPOS_EMPRESA[tipo].rotulo;
+
+    sel.innerHTML =
+      `<option value="">${lista.length ? `— Selecione um ${rot} salvo —` : `Nenhum ${rot} salvo ainda`}</option>` +
+      lista.map(e=>`
+        <option value="${esc(e.id)}">${esc(e.nome)}${e.responsavel ? " — " + esc(e.responsavel) : ""}</option>
+      `).join("") +
+      `<option value="__novo__">➕ Cadastrar novo ${rot}</option>`;
+
+    sincronizarSelecaoEmpresa(tipo);
+  });
+}
+
+function escolherEmpresa(tipo,valor){
+  const c = CAMPOS_EMPRESA[tipo];
+
+  if(valor === "__novo__"){
+    el(c.nome).value = "";
+    el(c.resp).value = "";
+    el("sel_"+tipo).value = "";
+    el(c.nome).focus();
+    return;
+  }
+
+  const emp = empresasSalvas.find(e=>e.id===valor);
+
+  if(emp){
+    el(c.nome).value = emp.nome;
+    el(c.resp).value = emp.responsavel || "";
+  }
+}
+
+// Se o nome digitado for de uma empresa salva, mostra ela selecionada.
+function sincronizarSelecaoEmpresa(tipo){
+  const c = CAMPOS_EMPRESA[tipo];
+  const sel = el("sel_"+tipo);
+  if(!sel) return;
+  const nome = chaveNome(el(c.nome).value);
+  const emp = nome && empresasSalvas.find(e=>e.tipo===tipo && chaveNome(e.nome)===nome);
+  sel.value = emp ? emp.id : "";
+}
+
+// Insere ou atualiza (pelo nome) uma empresa na lista em memória.
+// Retorna "nova", "atualizada", "igual" ou null.
+function registrarEmpresa(lista,tipo,nome,responsavel){
+  nome = String(nome || "").trim();
+  responsavel = String(responsavel || "").trim();
+  if(!nome) return null;
+
+  const idx = lista.findIndex(e=>e.tipo===tipo && chaveNome(e.nome)===chaveNome(nome));
+
+  if(idx < 0){
+    lista.push({id:gerarId(),tipo,nome,responsavel});
+    return "nova";
+  }
+
+  if(responsavel && responsavel !== (lista[idx].responsavel || "")){
+    lista[idx] = {...lista[idx],responsavel};
+    return "atualizada";
+  }
+
+  return "igual";
+}
+
+async function salvarEmpresaDoFormulario(tipo){
+  const c = CAMPOS_EMPRESA[tipo];
+  const nome = el(c.nome).value.trim();
+
+  if(!nome){
+    alert(`Informe o nome do ${c.rotulo} antes de salvar.`);
+    el(c.nome).focus();
+    return;
+  }
+
+  const anteriores = empresasSalvas;
+  const nova = empresasSalvas.map(e=>({...e}));
+  const resultado = registrarEmpresa(nova,tipo,nome,el(c.resp).value);
+  empresasSalvas = nova;
+
+  try{
+    await gravar();
+  }catch(err){
+    empresasSalvas = anteriores;
+    alert("Não foi possível salvar na lista.");
+    return;
+  }
+
+  renderizarSelecaoEmpresas();
+  renderizarListaEmpresas();
+
+  alert({
+    nova:`${nome} foi adicionado à lista de ${c.rotulo}s.`,
+    atualizada:`Responsável de ${nome} atualizado.`,
+    igual:`${nome} já está na lista.`
+  }[resultado]);
+}
+
+function renderizarListaEmpresas(){
+  const area = el("listaEmpresas");
+  if(!area) return;
+
+  if(!empresasSalvas.length){
+    area.className = "empty";
+    area.innerHTML = "Nenhuma empresa cadastrada.";
+    return;
+  }
+
+  area.className = "";
+  area.innerHTML = Object.keys(CAMPOS_EMPRESA).map(tipo=>{
+    const lista = empresasDoTipo(tipo);
+    const titulo = tipo === "empreiteiro" ? "Empreiteiros" : "Subempreiteiros";
+
+    return `
+      <div class="empresa-grupo">
+        <h4>${titulo} (${lista.length})</h4>
+        ${lista.length ? `<div class="obras-lista">
+          ${lista.map(e=>`
+            <div class="obra-card">
+              <div class="obra-info">
+                <strong>${esc(e.nome)}</strong>
+                <span>Responsável: ${e.responsavel ? esc(e.responsavel) : "—"}</span>
+              </div>
+              <div class="actions">
+                <button type="button" class="action danger"
+                  onclick="excluirEmpresa('${esc(e.id)}')">Excluir</button>
+              </div>
+            </div>
+          `).join("")}
+        </div>` : `<p class="empty" style="padding:4px 0">Nenhum cadastrado.</p>`}
+      </div>`;
+  }).join("");
+}
+
+async function excluirEmpresa(id){
+  const emp = empresasSalvas.find(e=>e.id===id);
+  if(!emp) return;
+
+  if(!confirm(`Remover "${emp.nome}" da lista?\n\nOs relatórios já salvos não são alterados.`)){
+    return;
+  }
+
+  const anteriores = empresasSalvas;
+  empresasSalvas = empresasSalvas.filter(e=>e.id!==id);
+
+  try{
+    await gravar();
+  }catch(err){
+    empresasSalvas = anteriores;
+    alert("Não foi possível remover a empresa.");
+    return;
+  }
+
+  renderizarSelecaoEmpresas();
+  renderizarListaEmpresas();
 }
 
 /* =========================================
@@ -1719,6 +1957,12 @@ el("formDiario").addEventListener("submit",async e=>{
   const profissionaisAnteriores = profissoesSalvas;
   profissoesSalvas = novasProfissoes;
 
+  const empresasAnteriores = empresasSalvas;
+  const novasEmpresas = empresasSalvas.map(x=>({...x}));
+  registrarEmpresa(novasEmpresas,"empreiteiro",rel.empreiteiro,rel.respEmpreiteiro);
+  registrarEmpresa(novasEmpresas,"subempreiteiro",rel.subempreiteiro,rel.respSub);
+  empresasSalvas = novasEmpresas;
+
   const btnSalvar = e.target.querySelector('button[type="submit"]');
   if(btnSalvar){ btnSalvar.disabled = true; btnSalvar.textContent = "Salvando..."; }
 
@@ -1729,6 +1973,7 @@ el("formDiario").addEventListener("submit",async e=>{
     if(btnSalvar){ btnSalvar.disabled = false; btnSalvar.textContent = "Salvar relatório"; }
     relatorios.pop();
     profissoesSalvas = profissionaisAnteriores;
+    empresasSalvas = empresasAnteriores;
 
     alert(
       "Não foi possível salvar o relatório. " +
@@ -1752,6 +1997,7 @@ el("formDiario").addEventListener("submit",async e=>{
 
   adicionarProfissional();
   mostrarFotos();
+  renderizarSelecaoEmpresas();
   atualizar();
 
   alert("Relatório salvo com sucesso!");
@@ -2082,7 +2328,8 @@ function exportarBackup(){
       dados:{
         obras:obras,
         relatorios:relatorios,
-        profissionais:profissoesSalvas
+        profissionais:profissoesSalvas,
+        empresas:empresasSalvas
       }
     };
 
@@ -2116,7 +2363,8 @@ function exportarBackup(){
       "BACKUP CRIADO COM SUCESSO!\n\n" +
       "Obras: " + obras.length + "\n" +
       "Relatórios: " + relatorios.length + "\n" +
-      "Profissionais: " + profissoesSalvas.length + "\n\n" +
+      "Profissionais: " + profissoesSalvas.length + "\n" +
+      "Empreiteiros/subempreiteiros: " + empresasSalvas.length + "\n\n" +
       "Guarde o arquivo em um local seguro."
     );
 
@@ -2183,6 +2431,12 @@ function restaurarBackup(){
       const novasObras = backup.dados.obras;
       const novosRelatorios = backup.dados.relatorios;
       const novosProfissionais = backup.dados.profissionais;
+      // Backups antigos não têm empresas: nesse caso mantém a lista atual.
+      const novasEmpresas = Array.isArray(backup.dados.empresas)
+        ? backup.dados.empresas.filter(e=>
+            e && typeof e === "object" && typeof e.nome === "string" &&
+            (e.tipo === "empreiteiro" || e.tipo === "subempreiteiro"))
+        : empresasSalvas;
 
       if(
         !novasObras.every(o =>
@@ -2204,12 +2458,14 @@ function restaurarBackup(){
       const anteriores = {
         obras:obras,
         relatorios:relatorios,
-        profissionais:profissoesSalvas
+        profissionais:profissoesSalvas,
+        empresas:empresasSalvas
       };
 
       obras = novasObras;
       relatorios = novosRelatorios;
       profissoesSalvas = novosProfissionais;
+      empresasSalvas = novasEmpresas;
 
       try{
         await gravar();
@@ -2217,6 +2473,7 @@ function restaurarBackup(){
         obras = anteriores.obras;
         relatorios = anteriores.relatorios;
         profissoesSalvas = anteriores.profissionais;
+        empresasSalvas = anteriores.empresas;
         try{ await gravar(); }catch(erroRollback){
           console.error("Não foi possível recuperar os dados anteriores:",erroRollback);
         }
@@ -2225,6 +2482,7 @@ function restaurarBackup(){
 
       // Atualizar as telas.
       atualizarSugestoesProfissionais();
+      renderizarSelecaoEmpresas();
       atualizar();
 
       campo.value = "";
@@ -2281,6 +2539,7 @@ carregarDados()
   .catch(err=>console.error("Erro ao carregar dados:",err))
   .finally(()=>{
     atualizarSugestoesProfissionais();
+    renderizarSelecaoEmpresas();
     atualizar();
   });
 
