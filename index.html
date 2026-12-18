@@ -331,6 +331,17 @@ th{color:var(--muted)}
   margin-bottom:15px;
 }
 .obras-lista{display:flex;flex-direction:column;gap:10px}
+.status-dados{
+  border:1px solid var(--border);
+  border-radius:7px;
+  padding:12px;
+  font-size:14px;
+  line-height:1.5;
+  margin-bottom:12px;
+}
+.status-dados.ok{background:#eefaf1;border-color:#a9dcb7;color:#1d5c2e}
+.status-dados.alerta{background:#fff1f0;border-color:#f1b1aa;color:#8a1f14}
+.rel-editado{display:block;font-size:11px;color:var(--muted)}
 .empresa-bloco{
   border:1px solid var(--border);
   border-radius:10px;
@@ -496,6 +507,12 @@ footer{
   </div>
 
   <div class="panel">
+    <h3>Segurança dos dados</h3>
+    <div id="statusDados" class="status-dados"></div>
+    <button type="button" class="action" onclick="exportarBackup()">💾 Baixar backup agora</button>
+  </div>
+
+  <div class="panel">
     <h3>Identificação da empresa</h3>
     <p><strong>AGX Engenharia</strong></p>
     <p>Gestão e acompanhamento de obras.</p>
@@ -564,6 +581,8 @@ footer{
 <!-- DIÁRIO DE OBRA -->
 <section id="diario" class="section">
   <h2>Diário de obra</h2>
+
+  <div id="avisoEdicaoRel" class="aviso-edicao no-print" style="display:none"></div>
 
   <form id="formDiario">
 
@@ -781,8 +800,10 @@ footer{
     </div>
 
     <div class="panel no-print">
-      <button type="submit" class="action">Salvar relatório</button>
-      <button type="reset" class="action secondary">Limpar formulário</button>
+      <button type="submit" class="action" id="btnSalvarRel">Salvar relatório</button>
+      <button type="button" class="action secondary" id="btnCancelarRel"
+        style="display:none" onclick="cancelarEdicaoRelatorio()">Cancelar edição</button>
+      <button type="reset" class="action secondary" id="btnLimparRel">Limpar formulário</button>
     </div>
 
   </form>
@@ -911,6 +932,11 @@ const DB_STORE = "dados";
 const KEY_MIGRADO = "agx_migrado_idb";
 let usarLocalStorage = !("indexedDB" in window);
 let dbPromessa = null;
+// Só permite gravar depois que os dados salvos foram lidos. Isso evita
+// que um salvamento feito durante o carregamento apague o que já existia.
+let dadosCarregados = false;
+let armazenamentoPersistente = null;
+const KEY_ULTIMO_BACKUP = "agx_ultimo_backup";
 
 function abrirDB(){
   if(!dbPromessa){
@@ -985,8 +1011,15 @@ async function carregarDados(){
         profissoesSalvas = Array.isArray(p) ? p : [];
       }
     }catch(err){
-      console.warn("IndexedDB indisponível, usando localStorage.",err);
-      usarLocalStorage = true;
+      // Não troca para um armazenamento vazio: isso faria o app parecer
+      // sem dados e, ao salvar, gravaria por cima. Bloqueia e avisa.
+      console.error("Não foi possível ler o IndexedDB.",err);
+      alert(
+        "Não foi possível abrir os dados salvos neste aparelho.\n\n" +
+        "Feche outras abas ou janelas do app e abra de novo. " +
+        "Enquanto isso, nada será salvo para não apagar seus dados."
+      );
+      throw err;
     }
   }
 
@@ -1004,8 +1037,12 @@ async function carregarDados(){
   );
 
   // Pede ao navegador para não apagar os dados automaticamente.
+  dadosCarregados = true;
+
   if(navigator.storage && navigator.storage.persist){
-    navigator.storage.persist().catch(()=>{});
+    navigator.storage.persist()
+      .then(ok=>{ armazenamentoPersistente = !!ok; atualizarStatusDados(); })
+      .catch(()=>{});
   }
 }
 
@@ -1044,6 +1081,14 @@ function esc(v){
 }
 
 async function gravar(){
+  if(!dadosCarregados){
+    alert(
+      "Os dados salvos ainda não foram carregados.\n\n" +
+      "Aguarde alguns segundos ou recarregue o app antes de salvar."
+    );
+    throw new Error("Dados ainda não carregados");
+  }
+
   if(!usarLocalStorage){
     await idbGravar({
       [KEY_OBRAS]:obras,
@@ -1157,18 +1202,56 @@ function atualizar(){
   const select = el("diarioObra");
   const selecionado = select.value;
 
+  // Se o relatório em edição for de uma obra que foi excluída,
+  // mantém essa obra disponível só para este relatório.
+  const emEdicao = relatorioEmEdicao
+    ? relatorios.find(r=>r.id===relatorioEmEdicao)
+    : null;
+  const obraExtra = emEdicao && !obras.some(o=>o.id===emEdicao.obraId)
+    ? `<option value="${esc(emEdicao.obraId)}">${esc(emEdicao.obra)} (obra excluída)</option>`
+    : "";
+
   select.innerHTML =
     '<option value="">Selecione a obra</option>' +
     obras.map(o=>`
       <option value="${o.id}">${esc(o.nome)}</option>
-    `).join("");
+    `).join("") + obraExtra;
 
-  if(obras.some(o=>o.id===selecionado)){
+  if([...select.options].some(op=>op.value===selecionado)){
     select.value = selecionado;
   }
 
   mostrarRelatorios();
   renderizarListaEmpresas();
+  atualizarStatusDados();
+}
+
+function atualizarStatusDados(){
+  const area = el("statusDados");
+  if(!area) return;
+
+  let ultimo = null;
+  try{ ultimo = localStorage.getItem(KEY_ULTIMO_BACKUP); }catch(e){}
+
+  const dias = ultimo
+    ? Math.floor((Date.now() - new Date(ultimo).getTime()) / 86400000)
+    : null;
+  const temDados = obras.length > 0 || relatorios.length > 0;
+  const atrasado = temDados && (dias === null || dias >= 3);
+
+  const textoBackup = ultimo
+    ? `Último backup: <strong>${esc(new Date(ultimo).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}))}</strong>.`
+    : `<strong>Nenhum backup feito neste aparelho.</strong>`;
+
+  const textoProtecao = armazenamentoPersistente === true
+    ? "O navegador confirmou que não vai apagar estes dados sozinho."
+    : "O navegador pode apagar estes dados para liberar espaço ou se o site ficar dias sem uso.";
+
+  area.className = "status-dados " + (atrasado ? "alerta" : "ok");
+  area.innerHTML =
+    `Os dados ficam salvos <strong>só neste aparelho e neste navegador</strong>; nada vai para a internet. ` +
+    `Se o navegador for limpo, trocado ou reinstalado, eles se perdem. ${textoProtecao}<br><br>` +
+    `${textoBackup} Baixe um backup ao fim de cada dia e guarde o arquivo no Google Drive, e-mail ou WhatsApp.`;
 }
 
 let obraEmEdicao = null;
@@ -1888,9 +1971,24 @@ function removerFoto(i){
 el("formDiario").addEventListener("submit",async e=>{
   e.preventDefault();
 
-  const obra = obras.find(
+  const original = relatorioEmEdicao
+    ? relatorios.find(r=>r.id===relatorioEmEdicao)
+    : null;
+
+  if(relatorioEmEdicao && !original){
+    alert("Este relatório não foi encontrado. Ele pode ter sido excluído.");
+    cancelarEdicaoRelatorio(true);
+    return;
+  }
+
+  let obra = obras.find(
     o=>o.id===el("diarioObra").value
   );
+
+  // Relatório antigo de uma obra que já foi excluída.
+  if(!obra && original && el("diarioObra").value===original.obraId){
+    obra = {id:original.obraId,nome:original.obra};
+  }
 
   if(!obra){
     alert("Cadastre e selecione uma obra.");
@@ -1920,8 +2018,12 @@ el("formDiario").addEventListener("submit",async e=>{
     }
   });
 
+  const agoraISO = new Date().toISOString();
+
   const rel = {
-    id:gerarId(),
+    id:original ? original.id : gerarId(),
+    criadoEm:original ? (original.criadoEm || null) : agoraISO,
+    editadoEm:original ? agoraISO : null,
     obra:obra.nome,
     obraId:obra.id,
     data:el("dataRelatorio").value,
@@ -1952,7 +2054,11 @@ el("formDiario").addEventListener("submit",async e=>{
     funcao:el("funcao").value
   };
 
-  relatorios.push(rel);
+  const relatoriosAnteriores = relatorios;
+
+  relatorios = original
+    ? relatorios.map(r=>r.id===original.id ? rel : r)
+    : [...relatorios,rel];
 
   const profissionaisAnteriores = profissoesSalvas;
   profissoesSalvas = novasProfissoes;
@@ -1970,8 +2076,8 @@ el("formDiario").addEventListener("submit",async e=>{
     await gravar();
   }catch(err){
     console.error(err);
-    if(btnSalvar){ btnSalvar.disabled = false; btnSalvar.textContent = "Salvar relatório"; }
-    relatorios.pop();
+    if(btnSalvar){ btnSalvar.disabled = false; btnSalvar.textContent = textoBotaoSalvarRel(); }
+    relatorios = relatoriosAnteriores;
     profissoesSalvas = profissionaisAnteriores;
     empresasSalvas = empresasAnteriores;
 
@@ -1984,7 +2090,11 @@ el("formDiario").addEventListener("submit",async e=>{
     return;
   }
 
-  if(btnSalvar){ btnSalvar.disabled = false; btnSalvar.textContent = "Salvar relatório"; }
+  const foiEdicao = !!original;
+  relatorioEmEdicao = null;
+  modoEdicaoRelatorio(null);
+
+  if(btnSalvar){ btnSalvar.disabled = false; btnSalvar.textContent = textoBotaoSalvarRel(); }
 
   fotosAtuais = [];
   efetivoAtual = [];
@@ -2000,10 +2110,154 @@ el("formDiario").addEventListener("submit",async e=>{
   renderizarSelecaoEmpresas();
   atualizar();
 
+  if(foiEdicao){
+    alert("Relatório atualizado com sucesso!");
+    verRelatorio(rel.id);
+    return;
+  }
+
   alert("Relatório salvo com sucesso!");
 
   abrir("historico",document.querySelectorAll("nav button")[3]);
 });
+
+/* =========================================
+   6B. EDIÇÃO DE RELATÓRIO JÁ SALVO
+========================================= */
+
+let relatorioEmEdicao = null;
+
+function textoBotaoSalvarRel(){
+  return relatorioEmEdicao ? "Salvar alterações" : "Salvar relatório";
+}
+
+function modoEdicaoRelatorio(r){
+  const aviso = el("avisoEdicaoRel");
+
+  if(r){
+    aviso.innerHTML =
+      `✏️ Editando o relatório de ${esc(dataBR(r.data))} — ${esc(r.obra)}. ` +
+      `As mudanças só ficam salvas ao tocar em "Salvar alterações".`;
+    aviso.style.display = "block";
+  }else{
+    aviso.innerHTML = "";
+    aviso.style.display = "none";
+  }
+
+  el("btnSalvarRel").textContent = textoBotaoSalvarRel();
+  el("btnCancelarRel").style.display = r ? "inline-block" : "none";
+  el("btnLimparRel").style.display = r ? "none" : "inline-block";
+}
+
+function diarioTemDadosNaoSalvos(){
+  const textos = ["servicos","planejamento","ocorrencias","seguranca"]
+    .some(id=>el(id).value.trim());
+  const efetivo = efetivoAtual.some(p=>String(p.nome||"").trim());
+  return textos || efetivo || fotosAtuais.length > 0;
+}
+
+function definirSelect(id,valor){
+  const sel = el(id);
+  const v = String(valor ?? "");
+  if(!v) return;
+  if(![...sel.options].some(op=>op.value===v)){
+    const op = document.createElement("option");
+    op.value = v;
+    op.textContent = v;
+    sel.appendChild(op);
+  }
+  sel.value = v;
+}
+
+function editarRelatorio(id){
+  const r = relatorios.find(x=>x.id===id);
+
+  if(!r){
+    alert("Relatório não encontrado.");
+    return;
+  }
+
+  if(
+    relatorioEmEdicao !== id &&
+    diarioTemDadosNaoSalvos() &&
+    !confirm(
+      "O formulário do diário tem informações que ainda não foram salvas.\n\n" +
+      "Descartar essas informações e abrir este relatório para edição?"
+    )
+  ){
+    return;
+  }
+
+  relatorioEmEdicao = id;
+
+  // Abre a aba (o que também recarrega a lista de obras).
+  abrir("diario",document.querySelectorAll("nav button")[2]);
+  el("relatorio").innerHTML = "";
+
+  el("diarioObra").value = r.obraId || "";
+  el("dataRelatorio").value = r.data || "";
+  definirSelect("clima",r.clima);
+  definirSelect("turno",r.turno);
+
+  el("empreiteiro").value = r.empreiteiro || "";
+  el("respEmpreiteiro").value = r.respEmpreiteiro || "";
+  el("subempreiteiro").value = r.subempreiteiro || "";
+  el("respSub").value = r.respSub || "";
+  sincronizarSelecaoEmpresa("empreiteiro");
+  sincronizarSelecaoEmpresa("subempreiteiro");
+
+  // Efetivo: aceita o formato atual (lista) e o antigo (objeto).
+  const listaEfetivo = Array.isArray(r.efetivo)
+    ? r.efetivo
+    : Object.entries(r.efetivo || {}).map(([nome,quantidade])=>({nome,quantidade}));
+
+  efetivoAtual = listaEfetivo.map(p=>({
+    id:gerarId(),
+    nome:String(p.nome||""),
+    quantidade:Math.max(0,Number(p.quantidade)||0)
+  }));
+
+  if(!efetivoAtual.length){
+    efetivoAtual.push({id:gerarId(),nome:"",quantidade:0});
+  }
+
+  renderizarEfetivo();
+
+  el("servicos").value = r.servicos || "";
+  el("planejamento").value = r.planejamento || "";
+  el("ocorrencias").value = r.ocorrencias || "";
+
+  const epi = r.epi || {};
+  ["capacete","botas","luvas","oculos","colete","cinto"].forEach(k=>{
+    el(k).checked = !!epi[k];
+  });
+
+  el("seguranca").value = r.seguranca || "";
+  el("fiscal").value = r.fiscal || "";
+  el("funcao").value = r.funcao || "";
+
+  fotosAtuais = (Array.isArray(r.fotos) ? r.fotos : [])
+    .map(f=>({...f,id:f.id || gerarId()}));
+  mostrarFotos();
+
+  modoEdicaoRelatorio(r);
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function cancelarEdicaoRelatorio(semPerguntar){
+  if(!relatorioEmEdicao) return;
+
+  if(
+    !semPerguntar &&
+    !confirm("Cancelar a edição? As mudanças feitas neste relatório não serão salvas.")
+  ){
+    return;
+  }
+
+  // O evento "reset" do formulário sai do modo de edição e limpa tudo.
+  el("formDiario").reset();
+  abrir("historico",document.querySelectorAll("nav button")[3]);
+}
 
 /* =========================================
    7. LIMPEZA DO FORMULÁRIO
@@ -2014,6 +2268,11 @@ el("formDiario").addEventListener("reset",()=>{
     return;
   }
 
+  if(relatorioEmEdicao){
+    relatorioEmEdicao = null;
+    modoEdicaoRelatorio(null);
+  }
+
   fotosAtuais = [];
   efetivoAtual = [];
 
@@ -2021,6 +2280,9 @@ el("formDiario").addEventListener("reset",()=>{
     el("dataRelatorio").value = dataHoje();
     adicionarProfissional();
     mostrarFotos();
+    sincronizarSelecaoEmpresa("empreiteiro");
+    sincronizarSelecaoEmpresa("subempreiteiro");
+    atualizar();
   },0);
 });
 
@@ -2043,7 +2305,7 @@ function mostrarRelatorios(){
 
           ${[...relatorios].reverse().map(r=>`
             <tr>
-              <td>${esc(dataBR(r.data))}</td>
+              <td>${esc(dataBR(r.data))}${r.editadoEm ? `<span class="rel-editado">editado em ${esc(new Date(r.editadoEm).toLocaleDateString("pt-BR"))}</span>` : ""}</td>
               <td>${esc(r.obra)}</td>
               <td>${totalDoRelatorio(r)}</td>
               <td>
@@ -2052,6 +2314,12 @@ function mostrarRelatorios(){
                     class="action"
                     onclick="verRelatorio('${r.id}')">
                     Visualizar / PDF
+                  </button>
+
+                  <button type="button"
+                    class="action secondary"
+                    onclick="editarRelatorio('${r.id}')">
+                    ✏️ Editar
                   </button>
 
                   <button type="button"
@@ -2078,6 +2346,9 @@ async function excluirRelatorio(id){
 
   try{
     await gravar();
+    if(relatorioEmEdicao===id){
+      el("formDiario").reset();
+    }
     atualizar();
     el("relatorio").innerHTML = "";
   }catch(err){
@@ -2291,6 +2562,11 @@ function verRelatorio(id){
         Imprimir / Salvar PDF
       </button>
 
+      <button type="button" class="action secondary"
+        onclick="editarRelatorio('${r.id}')">
+        ✏️ Editar relatório
+      </button>
+
       <button type="button"
         class="action secondary"
         onclick="fecharRelatorio()">
@@ -2358,6 +2634,9 @@ function exportarBackup(){
     setTimeout(()=>{
       URL.revokeObjectURL(url);
     },1500);
+
+    try{ localStorage.setItem(KEY_ULTIMO_BACKUP,new Date().toISOString()); }catch(e){}
+    atualizarStatusDados();
 
     alert(
       "BACKUP CRIADO COM SUCESSO!\n\n" +
