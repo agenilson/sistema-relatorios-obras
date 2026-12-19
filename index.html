@@ -887,9 +887,9 @@ details.passos code{background:#eef2f5;padding:1px 5px;border-radius:4px;word-br
 
     <p>
       Selecione um arquivo de backup AGX salvo anteriormente
-      para recuperar suas informações. Também aceita o arquivo de um
-      relatório salvo no Drive: nesse caso ele é somado aos relatórios
-      atuais, sem apagar nada.
+      para recuperar suas informações. Também aceita o PDF de um
+      relatório salvo no Drive pelo app: ele volta para a lista,
+      editável, sem apagar nada.
     </p>
 
     <div class="field">
@@ -897,7 +897,7 @@ details.passos code{background:#eef2f5;padding:1px 5px;border-radius:4px;word-br
       <input
         type="file"
         id="arquivoBackup"
-        accept=".json,.txt,application/json,text/plain">
+        accept=".pdf,.json,.txt,application/pdf,application/json,text/plain">
     </div>
 
     <button type="button" class="action" onclick="restaurarBackup()">
@@ -2643,6 +2643,9 @@ function verRelatorio(id){
   setTimeout(()=>{
     area.scrollIntoView({behavior:"smooth",block:"start"});
   },50);
+
+  const p = prepararPdf(r.id);
+  if(p) p.catch(()=>{});
 }
 
 function fecharRelatorio(){
@@ -2721,7 +2724,7 @@ function exportarBackup(){
 }
 
 
-function restaurarBackup(){
+async function restaurarBackup(){
 
   const campo = el("arquivoBackup");
 
@@ -2733,6 +2736,26 @@ function restaurarBackup(){
 
     return;
 
+  }
+
+  // PDF salvo no Drive pelo app: traz o relatório de volta, editável.
+  if(/\.pdf$/i.test(arquivo.name || "") || arquivo.type === "application/pdf"){
+    try{
+      const pacote = lerPdfRelatorio(await arquivo.arrayBuffer());
+      if(!pacote || !pacote.relatorio || !pacote.relatorio.id){
+        alert("Este PDF não foi gerado pelo app AGX (ou é de uma versão antiga). Não há dados para restaurar nele.");
+        return;
+      }
+      const relImp = {...pacote.relatorio,compartilhadoEm:new Date().toISOString()};
+      const n = await importarRelatorios([relImp], pacote.obra ? [pacote.obra] : []);
+      campo.value = "";
+      alert(n ? "Relatório importado do PDF. Ele já aparece em Relatórios e pode ser editado." : "Este relatório já estava no aparelho, na mesma versão ou mais nova.");
+      abrir("historico",document.querySelectorAll("nav button")[3]);
+    }catch(e){
+      console.error(e);
+      alert("Não foi possível ler este PDF.");
+    }
+    return;
   }
 
   const leitor = new FileReader();
@@ -2930,13 +2953,30 @@ async function compartilharRelatorio(id){
   const r = relatorios.find(x=>x.id===id);
   if(!r) return;
 
+  // 1º: o PDF do relatório (com os dados escondidos para restaurar e editar).
+  let pdf = null, esperou = false;
+  const c = pdfCache[id];
+  const marca = marcaTempo(r) + "|" + (r.fotos || []).length;
+  if(c && c.blob && c.marca === marca){
+    pdf = c.blob;
+  }else{
+    esperou = true;
+    const av = el("avisoDriveRel");
+    const span = av && av.querySelector("span");
+    const antes = span ? span.innerHTML : "";
+    if(span) span.innerHTML = "Gerando o PDF…";
+    try{ pdf = await prepararPdf(id); }catch(e){ console.warn("PDF não gerado",e); }
+    if(span && span.innerHTML === "Gerando o PDF…") span.innerHTML = antes;
+  }
+
   const txt = conteudoRelatorio(r);
-  // O Chrome do Android só deixa compartilhar alguns tipos de arquivo:
-  // texto (.txt) é aceito em todos os celulares; .json fica como segunda opção.
-  const opcoes = [
-    new File([txt],nomeArquivoRelatorio(r,".txt"),{type:"text/plain"}),
-    new File([txt],nomeArquivoRelatorio(r,".json"),{type:"application/json"})
-  ];
+  const opcoes = pdf
+    ? [new File([pdf],nomePdfRelatorio(r),{type:"application/pdf"})]
+    : [
+        // Sem internet para montar o PDF: vai o arquivo de dados (.txt).
+        new File([txt],nomeArquivoRelatorio(r,".txt"),{type:"text/plain"}),
+        new File([txt],nomeArquivoRelatorio(r,".json"),{type:"application/json"})
+      ];
 
   let ultimoErro = null;
 
@@ -2962,6 +3002,12 @@ async function compartilharRelatorio(id){
         if(e && e.name === "AbortError") return; // a pessoa fechou o menu
         console.warn("Compartilhar recusado:",f.type,e);
         ultimoErro = e;
+        // O celular só deixa abrir o menu logo depois do toque. Se o PDF
+        // demorou para ficar pronto, basta tocar de novo.
+        if(esperou && pdf && e.name === "NotAllowedError"){
+          alert("O PDF ficou pronto. Toque de novo em \"📤 Salvar no Google Drive\".");
+          return;
+        }
       }
     }
   }
@@ -3517,7 +3563,7 @@ function renderDrive(){
     </div>
 
     <p class="drive-info"><b>Para trazer um relatório do Drive de volta</b> (celular novo ou dados apagados): em
-      <b>Restaurar backup</b>, logo abaixo, toque em escolher arquivo, entre no <b>Drive</b>, abra a pasta e escolha o arquivo do relatório.
+      <b>Restaurar backup</b>, logo abaixo, toque em escolher arquivo, entre no <b>Drive</b>, abra a pasta e escolha o PDF do relatório.
       Ele volta para a lista e pode ser editado. Nada é apagado.</p>
 
     ${conectado ? `
@@ -3564,6 +3610,370 @@ function mostrarAvisos(){
   box.innerHTML = partes.join("");
 }
 
+
+/* =========================================
+   11-E. PDF DO RELATÓRIO (para salvar no Google Drive)
+   O PDF mostra o relatório normalmente. Dentro dele vão também, escondidos,
+   os dados do relatório, para que o mesmo PDF possa ser restaurado e editado.
+========================================= */
+
+const URL_JSPDF = "https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js";
+const URL_AUTOTABLE = "https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js";
+const MARCA_INI = "AGXDADOS1:";
+const MARCA_FIM = ":AGXFIM";
+
+let pdfLibsPromessa = null;
+const pdfCache = {}; // id -> {marca, blob, nome}
+
+function carregarScript(url){
+  return new Promise((ok,falha)=>{
+    const s = document.createElement("script");
+    s.src = url;
+    s.async = true;
+    s.onload = ()=>ok();
+    s.onerror = ()=>falha(new Error("sem_conexao"));
+    document.head.appendChild(s);
+  });
+}
+
+function carregarPdfLibs(){
+  if(window.jspdf && window.jspdf.jsPDF && window.jspdf.jsPDF.API.autoTable) return Promise.resolve();
+  if(!pdfLibsPromessa){
+    pdfLibsPromessa = (async()=>{
+      if(!(window.jspdf && window.jspdf.jsPDF)) await carregarScript(URL_JSPDF);
+      if(!window.jspdf.jsPDF.API.autoTable) await carregarScript(URL_AUTOTABLE);
+    })();
+    pdfLibsPromessa.catch(()=>{ pdfLibsPromessa = null; });
+  }
+  return pdfLibsPromessa;
+}
+
+// As fontes padrão do PDF só têm os caracteres do português "comum";
+// emojis e símbolos raros são retirados para não virarem lixo no PDF.
+const CP1252_EXTRA = "€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ";
+function pdfTxt(v){
+  return Array.from(String(v ?? ""))
+    .filter(c=>c.charCodeAt(0) < 256 || CP1252_EXTRA.includes(c))
+    .join("")
+    .replace(/\r/g,"");
+}
+
+function b64Utf8(txt){
+  const bytes = new TextEncoder().encode(txt);
+  let bin = "";
+  for(let i=0;i<bytes.length;i+=0x8000){
+    bin += String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));
+  }
+  return btoa(bin);
+}
+
+function utf8B64(b64){
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+function nomePdfRelatorio(r){
+  return nomeArquivoRelatorio(r,".pdf");
+}
+
+async function gerarPdfRelatorio(r){
+  await carregarPdfLibs();
+
+  const {jsPDF} = window.jspdf;
+  const doc = new jsPDF({unit:"mm",format:"a4",compress:true});
+  const W = 210, H = 297, M = 14, TW = W - 2*M;
+  const AZUL = [56,86,107], AZUL_ESC = [38,62,80], CINZA = [113,128,150], FUNDO = [243,246,249], LINHA = [225,231,236];
+  const o = obras.find(x=>x.id===r.obraId) || {};
+  let y = M;
+
+  const novaPagina = ()=>{ doc.addPage(); y = M; };
+  const precisa = h=>{ if(y + h > H - 16) novaPagina(); };
+
+  // Cabeçalho
+  doc.setFont("helvetica","bold");
+  doc.setFontSize(16);
+  doc.setTextColor(...AZUL);
+  doc.text("AGX ENGENHARIA",M,y+6);
+  doc.setFont("helvetica","normal");
+  doc.setFontSize(7.5);
+  doc.setTextColor(...CINZA);
+  doc.text(pdfTxt("GESTÃO • FISCALIZAÇÃO • OBRAS"),M,y+11);
+  doc.setFont("helvetica","bold");
+  doc.setFontSize(11);
+  doc.setTextColor(...AZUL_ESC);
+  doc.text(pdfTxt("RELATÓRIO DIÁRIO DE OBRA"),W-M,y+6,{align:"right"});
+  doc.setFont("helvetica","normal");
+  doc.setFontSize(9.5);
+  doc.setTextColor(...CINZA);
+  doc.text(pdfTxt(dataBR(r.data)),W-M,y+11,{align:"right"});
+  y += 15;
+  doc.setDrawColor(...AZUL);
+  doc.setLineWidth(.7);
+  doc.line(M,y,W-M,y);
+  y += 6;
+
+  const secao = titulo=>{
+    precisa(16);
+    doc.setFillColor(...FUNDO);
+    doc.rect(M,y,TW,7,"F");
+    doc.setFont("helvetica","bold");
+    doc.setFontSize(10);
+    doc.setTextColor(...AZUL_ESC);
+    doc.text(pdfTxt(titulo),M+2,y+4.9);
+    y += 9;
+  };
+
+  const tabela = (linhas,opcoes={})=>{
+    doc.autoTable({
+      startY:y,
+      body:linhas,
+      theme:"grid",
+      margin:{left:M,right:M,bottom:16},
+      styles:{font:"helvetica",fontSize:9,cellPadding:1.8,lineColor:LINHA,lineWidth:.2,textColor:[38,55,70],valign:"middle"},
+      columnStyles:opcoes.colunas || {0:{cellWidth:48,fontStyle:"bold",fillColor:[249,251,252],textColor:[80,96,112]}},
+      head:opcoes.cab ? [opcoes.cab] : undefined,
+      headStyles:{fillColor:AZUL,textColor:255,fontSize:8.5},
+      didParseCell:opcoes.celula
+    });
+    y = doc.lastAutoTable.finalY + 5;
+  };
+
+  const v = x=>pdfTxt(String(x ?? "").trim()) || "—";
+
+  const texto = t=>{
+    const s = pdfTxt(String(t ?? "").trim());
+    doc.setFont("helvetica",s ? "normal" : "italic");
+    doc.setFontSize(9.5);
+    doc.setTextColor(...(s ? [38,55,70] : CINZA));
+    const linhas = doc.splitTextToSize(s || "Nada registrado.",TW);
+    linhas.forEach(l=>{ precisa(5); doc.text(l,M,y+3.5); y += 4.6; });
+    y += 3;
+  };
+
+  secao("1. Identificação da obra");
+  tabela([
+    ["Obra",v(r.obra)],
+    ["Contratante",v(o.contratante)],
+    ["Endereço",v(o.endereco)],
+    ["Responsável técnico",v((o.responsavel || "") + (o.crea ? " — " + o.crea : ""))],
+    ["Data",v(dataBR(r.data))],
+    ["Turno",v(r.turno)],
+    ["Clima",v(r.clima)]
+  ]);
+
+  secao("2. Empreiteiros");
+  tabela([
+    ["Empreiteiro",v(r.empreiteiro)],
+    ["Responsável",v(r.respEmpreiteiro)],
+    ["Subempreiteiro",v(r.subempreiteiro)],
+    ["Responsável",v(r.respSub)]
+  ]);
+
+  secao("3. Efetivo presente");
+  const nomesAntigos = {eng:"Engenheiros",enc:"Encarregados",ped:"Pedreiros",ser:"Serventes",carp:"Carpinteiros",elet:"Eletricistas",outros:"Outros"};
+  const efetivo = Array.isArray(r.efetivo)
+    ? r.efetivo.map(p=>[p.nome,Number(p.quantidade)||0])
+    : Object.entries(r.efetivo || {}).map(([k,q])=>[nomesAntigos[k]||k,Number(q)||0]);
+  if(efetivo.length){
+    const linhas = efetivo.map(([n,q])=>[v(n),String(q)]);
+    linhas.push([{content:"Total de trabalhadores",styles:{fontStyle:"bold"}},{content:String(totalDoRelatorio(r)),styles:{fontStyle:"bold"}}]);
+    tabela(linhas,{cab:["Profissional / função","Quantidade"],colunas:{1:{cellWidth:32,halign:"right"}}});
+  }else{
+    texto("");
+  }
+
+  secao("4. Serviços executados");
+  texto(r.servicos);
+  secao("5. Planejamento para o próximo dia");
+  texto(r.planejamento);
+  secao("6. Ocorrências e observações");
+  texto(r.ocorrencias);
+
+  precisa(60); // não deixa a tabela de EPI quebrar entre páginas
+  secao("7. Segurança e EPI");
+  const epi = r.epi || {};
+  const nomesEpi = {capacete:"Capacete",botas:"Botas de segurança",luvas:"Luvas",oculos:"Óculos de proteção",colete:"Colete refletivo",cinto:"Cinto de segurança"};
+  tabela(Object.keys(nomesEpi).map(k=>[pdfTxt(nomesEpi[k]),epi[k] ? "Conforme" : "Não verificado"]),{
+    celula:d=>{ if(d.section==="body" && d.column.index===1) d.cell.styles.textColor = epi[Object.keys(nomesEpi)[d.row.index]] ? [29,107,73] : [113,128,150]; }
+  });
+  precisa(10);
+  doc.setFont("helvetica","bold");
+  doc.setFontSize(9.5);
+  doc.setTextColor(...AZUL_ESC);
+  doc.text(pdfTxt("Não conformidades:"),M,y+3.5);
+  y += 6;
+  texto(r.seguranca);
+
+  // Fotos: 2 por linha, começando em página nova (como na impressão)
+  const fotos = Array.isArray(r.fotos) ? r.fotos : [];
+  if(fotos.length) novaPagina();
+  secao(`8. Registro fotográfico${fotos.length ? ` — ${fotos.length} foto${fotos.length>1?"s":""}` : ""}`);
+  if(!fotos.length){
+    texto("Nenhuma fotografia registrada.");
+  }else{
+    const gap = 6, cw = (TW - gap)/2, ih = 66;
+    for(let i=0;i<fotos.length;i+=2){
+      const par = fotos.slice(i,i+2);
+      const legendas = par.map((f,j)=>{
+        const leg = pdfTxt(String(f.legenda || "").trim());
+        doc.setFontSize(8.5);
+        const titulo = `Foto ${numFoto(i+j)}` + (leg ? " — " + leg : "");
+        return doc.splitTextToSize(titulo,cw).slice(0,4);
+      });
+      const altLeg = Math.max(...legendas.map(l=>l.length)) * 3.8 + 5;
+      precisa(ih + altLeg + 4);
+      par.forEach((f,j)=>{
+        const x = M + j*(cw+gap);
+        doc.setDrawColor(...LINHA);
+        doc.setLineWidth(.2);
+        doc.rect(x,y,cw,ih);
+        const lw = Number(f.largura) || 4, lh = Number(f.altura) || 3;
+        const esc = Math.min(cw/lw, ih/lh);
+        const w = lw*esc, h = lh*esc;
+        try{
+          const fmt = /^data:image\/png/i.test(f.dados || "") ? "PNG" : "JPEG";
+          doc.addImage(f.dados,fmt,x+(cw-w)/2,y+(ih-h)/2,w,h,"foto"+(i+j),"NONE");
+        }catch(e){
+          doc.setFontSize(8);
+          doc.setTextColor(...CINZA);
+          doc.text("(foto indisponível)",x+cw/2,y+ih/2,{align:"center"});
+        }
+        let yy = y + ih + 4;
+        doc.setFont("helvetica","normal");
+        doc.setFontSize(8.5);
+        doc.setTextColor(38,55,70);
+        legendas[j].forEach((l,k)=>{
+          if(k===0){
+            const n = `Foto ${numFoto(i+j)}`;
+            doc.setFont("helvetica","bold");
+            doc.text(n,x,yy);
+            if(l.length > n.length){
+              const wn = doc.getTextWidth(n);
+              doc.setFont("helvetica","normal");
+              doc.text(l.slice(n.length),x+wn,yy);
+            }
+          }else{
+            doc.setFont("helvetica","normal");
+            doc.text(l,x,yy);
+          }
+          yy += 3.8;
+        });
+        doc.setFontSize(7.5);
+        doc.setTextColor(...CINZA);
+        const quando = f.dataFoto ? "Data da foto: " + f.dataFoto : "Adicionada em: " + (f.horario || "—");
+        const origem = f.origem === "camera" ? " · Câmera" : f.origem === "galeria" ? " · Galeria" : "";
+        doc.text(pdfTxt(quando + origem),x,yy);
+      });
+      y += ih + altLeg + 4;
+    }
+  }
+
+  secao("9. Responsável pelo relatório");
+  tabela([["Nome",v(r.fiscal)],["Função",v(r.funcao)]]);
+  precisa(26);
+  y += 14;
+  doc.setDrawColor(60,60,60);
+  doc.setLineWidth(.3);
+  doc.line(W/2-40,y,W/2+40,y);
+  doc.setFont("helvetica","normal");
+  doc.setFontSize(9);
+  doc.setTextColor(38,55,70);
+  if(r.fiscal){ doc.text(pdfTxt(r.fiscal),W/2,y+4.5,{align:"center"}); }
+  doc.setTextColor(...CINZA);
+  doc.text(pdfTxt("Assinatura do responsável"),W/2,y + (r.fiscal ? 9 : 4.5),{align:"center"});
+
+  // Rodapé
+  const total = doc.internal.getNumberOfPages();
+  for(let p=1;p<=total;p++){
+    doc.setPage(p);
+    doc.setFont("helvetica","normal");
+    doc.setFontSize(7.5);
+    doc.setTextColor(...CINZA);
+    doc.text(pdfTxt(`AGX Engenharia — Relatório diário de obra · ${r.obra || ""} · ${dataBR(r.data)}`),M,H-8);
+    doc.text(`${p} / ${total}`,W-M,H-8,{align:"right"});
+  }
+
+  // Dados escondidos para restaurar/editar. As fotos não são repetidas:
+  // na restauração elas são lidas das próprias imagens do PDF.
+  const rel = relatorioLimpo(r);
+  rel.fotos = fotos.map(f=>{
+    const c = {...f};
+    if(/^data:image\/jpe?g/i.test(f.dados || "")) delete c.dados;
+    return c;
+  });
+  const pacote = JSON.stringify({
+    sistema:"AGX Engenharia",
+    tipo:"relatorio",
+    versaoApp:3,
+    exportadoEm:new Date().toISOString(),
+    obra:obras.find(x=>x.id===r.obraId) || null,
+    relatorio:rel
+  });
+  doc.setProperties({
+    title:pdfTxt(`Relatório diário de obra — ${r.obra || ""} — ${dataBR(r.data)}`),
+    author:"AGX Engenharia",
+    creator:"AGX Engenharia — Gestão de Obras"
+  });
+  doc.addMetadata(MARCA_INI + b64Utf8(pacote) + MARCA_FIM,"http://agx.engenharia/relatorio/");
+
+  return doc.output("blob");
+}
+
+// Lê os dados escondidos de um PDF gerado pelo app (para restaurar e editar).
+function lerPdfRelatorio(buffer){
+  const bytes = new Uint8Array(buffer);
+  let s = "";
+  for(let i=0;i<bytes.length;i+=0x8000){
+    s += String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));
+  }
+
+  const a = s.indexOf(MARCA_INI);
+  const b = a >= 0 ? s.indexOf(MARCA_FIM,a) : -1;
+  if(a < 0 || b < 0) return null;
+
+  const pacote = JSON.parse(utf8B64(s.slice(a + MARCA_INI.length,b).replace(/\s+/g,"")));
+
+  // Imagens JPEG do PDF, na ordem em que foram colocadas (uma por foto).
+  // Cada imagem é um objeto "<< /Subtype /Image ... /Length N ... >> stream".
+  const re = /<<((?:(?!>>)[\s\S])*?\/Subtype\s*\/Image(?:(?!>>)[\s\S])*)>>\s*stream\r?\n/g;
+  let m;
+  const imagens = [];
+  while((m = re.exec(s))){
+    const dic = m[1];
+    const len = Number((dic.match(/\/Length\s+(\d+)/) || [])[1]);
+    const ini = m.index + m[0].length;
+    if(/\/DCTDecode/.test(dic) && len) imagens.push(s.slice(ini,ini+len));
+    re.lastIndex = ini + (len || 0);
+  }
+
+  const rel = pacote.relatorio || {};
+  let k = 0;
+  rel.fotos = (rel.fotos || []).map(f=>{
+    if(f.dados) return f;
+    const bin = imagens[k++];
+    return bin ? {...f,dados:"data:image/jpeg;base64," + btoa(bin)} : null;
+  }).filter(Boolean);
+
+  return pacote;
+}
+
+// Prepara o PDF assim que o relatório é aberto, para o compartilhamento sair na hora do toque.
+function prepararPdf(id){
+  const r = relatorios.find(x=>x.id===id);
+  if(!r) return null;
+  const marca = marcaTempo(r) + "|" + (r.fotos || []).length;
+  const c = pdfCache[id];
+  if(c && c.marca === marca) return c.promessa;
+  const promessa = gerarPdfRelatorio(r).then(blob=>{
+    pdfCache[id].blob = blob;
+    return blob;
+  });
+  pdfCache[id] = {marca,promessa,blob:null};
+  promessa.catch(()=>{ if(pdfCache[id] && pdfCache[id].promessa === promessa) delete pdfCache[id]; });
+  return promessa;
+}
 
 /* =========================================
    12. INSTALAÇÃO PWA
