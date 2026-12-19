@@ -3101,7 +3101,7 @@ function carregarGIS(){
   return gisPromessa;
 }
 
-async function pedirToken(interativo){
+async function pedirToken(interativo,escolherConta){
   const cid = clientIdDrive();
   if(!cid) throw new Error("sem_client_id");
   if(driveToken && driveToken.exp > Date.now()) return driveToken.v;
@@ -3124,7 +3124,7 @@ async function pedirToken(interativo){
       },
       error_callback:e=>falha(new Error(e && e.type === "popup_failed_to_open" ? "popup_bloqueado" : "login_cancelado"))
     });
-    cliente.requestAccessToken({prompt:cfgDrive().conectado ? "" : "consent"});
+    cliente.requestAccessToken({prompt:escolherConta ? "select_account" : ""});
   });
 }
 
@@ -3327,6 +3327,14 @@ function excluirNoDrive(driveId){
 }
 
 async function conectarDrive(){
+  // Sempre mostra a lista de contas, para escolher (ou trocar) o e-mail.
+  driveToken = null;
+  try{ sessionStorage.removeItem("agx_drive_token"); }catch(e){}
+  if(cfgDrive().conectado){
+    // Pode ser outra conta: manda tudo de novo para a pasta da conta escolhida.
+    salvarCfgDrive({pastaId:"",cadId:""});
+    relatorios.forEach(r=>{ r.pendenteDrive = true; });
+  }
   const campo = el("driveClientId");
   if(campo){
     const v = campo.value.trim();
@@ -3341,7 +3349,7 @@ async function conectarDrive(){
     return;
   }
   try{
-    await pedirToken(true);
+    await pedirToken(true,true);
     salvarCfgDrive({conectado:true,auto:cfgDrive().auto !== false});
     const r = await sincronizarDrive(true);
     alert("Google Drive conectado!\n\nRelatórios enviados agora: " + r.enviados +
@@ -3471,6 +3479,7 @@ function renderDrive(){
 
   box.innerHTML = `
     ${arquivoLocal ? `<div class="aviso alerta">O app está aberto direto de um arquivo do aparelho. O login do Google só funciona com o app aberto pelo endereço da internet (https).</div>` : ""}
+    ${conectado ? "" : `<p class="drive-info" style="font-size:14px;color:var(--text)">Toque em <b>Conectar Google Drive</b>, escolha o e-mail e aceite. Pronto: a pasta é criada e todo relatório passa a ser salvo nela sozinho.</p>`}
     <p>
       Situação:
       ${conectado
@@ -3481,13 +3490,13 @@ function renderDrive(){
     ${driveMsg ? `<p class="drive-info"><b>${esc(driveMsg)}</b></p>` : ""}
     ${c.ultimaSync ? `<p class="drive-info">Última sincronização: ${esc(new Date(c.ultimaSync).toLocaleString("pt-BR"))}</p>` : ""}
 
-    <div class="field" style="margin-top:14px">
+    ${GOOGLE_CLIENT_ID ? "" : `<div class="field" style="margin-top:14px">
       <label for="driveClientId">ID do cliente do Google (OAuth)</label>
       <input id="driveClientId" value="${esc(c.clientId || GOOGLE_CLIENT_ID)}" placeholder="000000000000-xxxx.apps.googleusercontent.com" autocomplete="off">
-    </div>
+    </div>`}
 
     <div class="drive-linha">
-      <button type="button" class="action" onclick="conectarDrive()">${conectado ? "Reconectar" : "Conectar Google Drive"}</button>
+      <button type="button" class="action" onclick="conectarDrive()">${conectado ? "Trocar de conta / reconectar" : "Conectar Google Drive"}</button>
       ${conectado ? `<button type="button" class="action" onclick="enviarPendentesAgora()">Enviar pendentes agora</button>` : ""}
       <button type="button" class="action secondary" onclick="recuperarDoDrive()" ${cid ? "" : "disabled"}>Recuperar relatórios do Drive</button>
       ${c.pastaId ? `<a class="action secondary" style="text-decoration:none;display:inline-block;padding:12px 18px;border-radius:7px;background:#e8eef2;color:var(--primary);font-weight:bold;font-size:13px" href="https://drive.google.com/drive/folders/${encodeURIComponent(c.pastaId)}" target="_blank" rel="noopener">Abrir pasta no Drive</a>` : ""}
@@ -3499,9 +3508,9 @@ function renderDrive(){
       <label for="driveAuto">Enviar automaticamente ao Drive sempre que salvar ou editar um relatório</label>
     </div>` : ""}
 
-    ${passos}
+    ${GOOGLE_CLIENT_ID ? "" : passos}
 
-    <p class="drive-info">Sem configurar nada: em <b>Relatórios</b>, o botão <b>Enviar arquivo</b> abre o menu de compartilhar do celular; escolha <b>Drive</b> para guardar o relatório lá. Para trazer de volta, use <b>Restaurar backup</b> e escolha esse arquivo.</p>`;
+    <p class="drive-info">Outra opção, manual: em <b>Relatórios</b>, o botão <b>Enviar arquivo</b> abre o menu de compartilhar do celular; escolha <b>Drive</b> para guardar o relatório lá. Para trazer de volta, use <b>Restaurar backup</b> e escolha esse arquivo.</p>`;
 }
 
 /* =========================================
