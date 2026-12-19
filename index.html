@@ -852,10 +852,10 @@ details.passos code{background:#eef2f5;padding:1px 5px;border-radius:4px;word-br
 
   <div class="panel">
     <div class="backup-icon">☁️</div>
-    <h3>Google Drive</h3>
-    <p>Depois de salvar um relatório, toque em <strong>📤 Salvar no Google Drive</strong>. O celular abre o menu de
-      compartilhar: escolha <strong>Drive</strong>, escolha o e-mail e a pasta e toque em <strong>Salvar</strong>.
-      Na primeira vez, crie no Drive uma pasta (por exemplo <strong>AGX Relatórios de Obra</strong>) e use sempre ela.</p>
+    <h3>Compartilhar relatórios (WhatsApp, Drive, e-mail…)</h3>
+    <p>Depois de salvar um relatório, toque em <strong>📤 Compartilhar PDF</strong>. O celular abre o menu de
+      compartilhar: escolha <strong>WhatsApp</strong> e o grupo, ou <strong>Drive</strong> (escolha o e-mail e a pasta),
+      e-mail ou onde quiser. Guarde também uma cópia no Drive: o PDF pode ser restaurado e editado no app.</p>
     <div id="drivePainel"></div>
   </div>
 
@@ -1292,7 +1292,7 @@ function atualizarStatusDados(){
   area.innerHTML =
     (typeof driveConectado === "function" && driveConectado()
       ? `Os relatórios ficam neste aparelho e têm <strong>cópia no Google Drive</strong> (pasta AGX Relatórios de Obra). `
-      : `Os dados ficam salvos <strong>só neste aparelho e neste navegador</strong>; conecte o Google Drive abaixo para ter uma cópia segura. `) +
+      : `Os dados ficam salvos <strong>só neste aparelho e neste navegador</strong>; compartilhe o PDF de cada relatório (WhatsApp, Drive) para ter uma cópia fora do celular. `) +
     `Se o navegador for limpo, trocado ou reinstalado, eles se perdem. ${textoProtecao}<br><br>` +
     `${textoBackup} Baixe um backup ao fim de cada dia e guarde o arquivo no Google Drive, e-mail ou WhatsApp.`;
 }
@@ -2348,7 +2348,7 @@ function mostrarRelatorios(){
             <th>Data</th>
             <th>Obra</th>
             <th>Efetivo</th>
-            <th>Drive</th>
+            <th>Envio</th>
             <th>Ações</th>
           </tr>
 
@@ -2375,8 +2375,8 @@ function mostrarRelatorios(){
                   <button type="button"
                     class="action secondary"
                     onclick="compartilharRelatorio('${r.id}')"
-                    title="Abre o menu de compartilhar: escolha Drive">
-                    📤 Salvar no Drive
+                    title="Envia o PDF para WhatsApp, Drive, e-mail ou outro app">
+                    📤 Compartilhar PDF
                   </button>
 
                   <button type="button"
@@ -2521,8 +2521,8 @@ function verRelatorio(id){
 
   area.innerHTML = `
     <div id="avisoDriveRel" class="no-print aviso ${temCopiaDrive(r) ? "info" : "alerta"}" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
-      <span>${temCopiaDrive(r) ? "☁ Este relatório já tem cópia no Google Drive." : "Este relatório está <b>só neste aparelho</b>."}</span>
-      <button type="button" class="action" onclick="compartilharRelatorio('${r.id}')">📤 Salvar no Google Drive</button>
+      <span>${temCopiaDrive(r) ? "✔ Relatório pronto e já compartilhado." : "Relatório pronto. Envie o PDF para o WhatsApp, Drive ou e-mail."}</span>
+      <button type="button" class="action" onclick="compartilharRelatorio('${r.id}')">📤 Compartilhar PDF</button>
     </div>
     <div class="rel">
 
@@ -2621,8 +2621,16 @@ function verRelatorio(id){
     </div>
 
     <div class="no-print actions">
-      <button type="button" class="action" onclick="window.print()">
-        Imprimir / Salvar PDF
+      <button type="button" class="action" onclick="compartilharRelatorio('${r.id}')">
+        📤 Compartilhar PDF
+      </button>
+
+      <button type="button" class="action secondary" onclick="baixarPdf('${r.id}')">
+        ⬇ Baixar PDF
+      </button>
+
+      <button type="button" class="action secondary" onclick="window.print()">
+        🖨 Imprimir
       </button>
 
       <button type="button" class="action secondary"
@@ -2992,7 +3000,7 @@ async function compartilharRelatorio(id){
         const av = el("avisoDriveRel");
         if(av){
           av.className = "no-print aviso info";
-          av.querySelector("span").innerHTML = "☁ Este relatório já tem cópia no Google Drive.";
+          av.querySelector("span").innerHTML = "✔ Relatório pronto e já compartilhado.";
         }
         mostrarRelatorios();
         renderDrive();
@@ -3005,7 +3013,7 @@ async function compartilharRelatorio(id){
         // O celular só deixa abrir o menu logo depois do toque. Se o PDF
         // demorou para ficar pronto, basta tocar de novo.
         if(esperou && pdf && e.name === "NotAllowedError"){
-          alert("O PDF ficou pronto. Toque de novo em \"📤 Salvar no Google Drive\".");
+          alert("O PDF ficou pronto. Toque de novo em \"📤 Compartilhar PDF\".");
           return;
         }
       }
@@ -3168,9 +3176,9 @@ function temCopiaDrive(r){
 }
 
 function seloDrive(r){
-  if(temCopiaDrive(r)) return '<span class="drive-status ok">☁ No Drive</span>';
-  if(r.compartilhadoEm) return '<span class="drive-status pend">Editado depois: salvar de novo</span>';
-  return '<span class="drive-status off">Só no aparelho</span>';
+  if(temCopiaDrive(r)) return '<span class="drive-status ok">✔ Compartilhado</span>';
+  if(r.compartilhadoEm) return '<span class="drive-status pend">Editado depois: compartilhar de novo</span>';
+  return '<span class="drive-status off">Ainda não compartilhado</span>';
 }
 
 function carregarGIS(){
@@ -3388,7 +3396,7 @@ function msgErroDrive(e){
 
 async function enviarAposSalvar(id){
   if(!driveConectado()){
-    return "\n\nAgora toque em \"📤 Salvar no Google Drive\", escolha Drive, o e-mail e a pasta, e toque em Salvar.";
+    return "\n\nAgora toque em \"📤 Compartilhar PDF\" e escolha para onde enviar: grupo do WhatsApp, Drive, e-mail…";
   }
   if(cfgDrive().auto === false){
     return "\n\nO envio automático ao Drive está desligado. Use \"Enviar pendentes agora\".";
@@ -3553,13 +3561,13 @@ function renderDrive(){
     <p>
       ${relatorios.length
         ? (semCopia
-          ? `<span class="drive-status pend">${semCopia} relatório${semCopia>1?"s":""} ainda sem cópia no Drive</span>`
-          : '<span class="drive-status ok">Todos os relatórios têm cópia no Drive</span>')
+          ? `<span class="drive-status pend">${semCopia} relatório${semCopia>1?"s":""} ainda não compartilhado${semCopia>1?"s":""}</span>`
+          : '<span class="drive-status ok">Todos os relatórios já foram compartilhados</span>')
         : '<span class="drive-status off">Nenhum relatório ainda</span>'}
     </p>
 
     <div class="drive-linha">
-      <button type="button" class="action" onclick="abrir('historico',document.querySelectorAll('nav button')[3])">Ver relatórios e salvar no Drive</button>
+      <button type="button" class="action" onclick="abrir('historico',document.querySelectorAll('nav button')[3])">Ver relatórios e compartilhar</button>
     </div>
 
     <p class="drive-info"><b>Para trazer um relatório do Drive de volta</b> (celular novo ou dados apagados): em
@@ -3600,8 +3608,8 @@ function mostrarAvisos(){
     const sem = relatorios.filter(r=>!temCopiaDrive(r)).length;
     if(sem){
       partes.push(`<div class="aviso alerta">
-        <b>${sem} relatório${sem>1?"s":""} ainda sem cópia no Google Drive.</b> Se o navegador limpar os dados, ${sem>1?"eles se perdem":"ele se perde"}.
-        Abra o relatório e toque em <b>📤 Salvar no Google Drive</b>.
+        <b>${sem} relatório${sem>1?"s":""} ainda não compartilhado${sem>1?"s":""}.</b> Enquanto isso, ${sem>1?"eles só existem":"ele só existe"} neste celular.
+        Abra o relatório e toque em <b>📤 Compartilhar PDF</b> (WhatsApp, Drive, e-mail…).
         <div class="actions"><button type="button" class="action" onclick="abrir('historico',document.querySelectorAll('nav button')[3])">Ver relatórios</button></div>
       </div>`);
     }
@@ -3957,6 +3965,26 @@ function lerPdfRelatorio(buffer){
   }).filter(Boolean);
 
   return pacote;
+}
+
+async function baixarPdf(id){
+  const r = relatorios.find(x=>x.id===id);
+  if(!r) return;
+  let pdf;
+  try{
+    pdf = await prepararPdf(id);
+  }catch(e){
+    alert("Não foi possível montar o PDF agora. Verifique a internet e tente de novo.");
+    return;
+  }
+  const url = URL.createObjectURL(pdf);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nomePdfRelatorio(r);
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
 
 // Prepara o PDF assim que o relatório é aberto, para o compartilhamento sair na hora do toque.
