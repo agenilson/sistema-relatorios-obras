@@ -2931,10 +2931,14 @@ async function compartilharRelatorio(id){
   if(!r) return;
 
   const txt = conteudoRelatorio(r);
+  // O Chrome do Android só deixa compartilhar alguns tipos de arquivo:
+  // texto (.txt) é aceito em todos os celulares; .json fica como segunda opção.
   const opcoes = [
-    new File([txt],nomeArquivoRelatorio(r,".json"),{type:"application/json"}),
-    new File([txt],nomeArquivoRelatorio(r,".txt"),{type:"text/plain"})
+    new File([txt],nomeArquivoRelatorio(r,".txt"),{type:"text/plain"}),
+    new File([txt],nomeArquivoRelatorio(r,".json"),{type:"application/json"})
   ];
+
+  let ultimoErro = null;
 
   if(navigator.share && navigator.canShare){
     for(const f of opcoes){
@@ -2953,23 +2957,31 @@ async function compartilharRelatorio(id){
         mostrarRelatorios();
         renderDrive();
         mostrarAvisos();
+        return;
       }catch(e){
-        if(e && e.name !== "AbortError") alert("Não foi possível compartilhar: " + e.message);
+        if(e && e.name === "AbortError") return; // a pessoa fechou o menu
+        console.warn("Compartilhar recusado:",f.type,e);
+        ultimoErro = e;
       }
-      return;
     }
   }
 
-  // Sem menu de compartilhar (computador): baixa o arquivo.
-  const url = URL.createObjectURL(opcoes[0]);
+  // O celular não deixou compartilhar: baixa o arquivo para enviar pelo app do Drive.
+  const f = opcoes[0];
+  const url = URL.createObjectURL(f);
   const a = document.createElement("a");
   a.href = url;
-  a.download = opcoes[0].name;
+  a.download = f.name;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1500);
-  alert("Arquivo do relatório baixado. Para guardar no Drive, envie esse arquivo para o Google Drive.");
+  alert(
+    (ultimoErro ? "O celular não deixou abrir o menu de compartilhar.\n\n" : "") +
+    "O arquivo do relatório foi baixado (pasta Downloads):\n" + f.name + "\n\n" +
+    "Para guardar no Drive: abra o app Google Drive, toque em +, depois em Fazer upload, " +
+    "e escolha esse arquivo em Downloads."
+  );
 }
 
 function ordenarRelatorios(lista){
