@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "agx-obras-v5";
+const CACHE_NAME = "agx-obras-v6";
 
 const APP_FILES = [
   "./",

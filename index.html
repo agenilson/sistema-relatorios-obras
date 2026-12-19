@@ -460,6 +460,26 @@ footer{
   .rel-foto figcaption{font-size:10.5pt}
   .rel-assin{break-inside:avoid}
 }
+/* ===== v3: avisos, edição e Google Drive ===== */
+.aviso{border-radius:10px;padding:14px 16px;margin-bottom:16px;font-size:14px;line-height:1.45}
+.aviso.erro{background:#fdecec;border:1px solid #e7b3b3;color:#7a2121}
+.aviso.alerta{background:#fff6e0;border:1px solid #ecd39a;color:#6b4b00}
+.aviso.info{background:#e9f2f8;border:1px solid #c3d8e6;color:#24445a}
+.aviso .actions{margin-top:10px}
+.aviso button.action{padding:9px 14px}
+.editando{background:#fff6e0;border:1px solid #ecd39a;color:#6b4b00;border-radius:10px;padding:14px 16px;margin-bottom:16px}
+.editando strong{display:block;margin-bottom:6px}
+.drive-status{display:inline-block;font-size:12px;font-weight:bold;padding:3px 8px;border-radius:99px;white-space:nowrap}
+.drive-status.ok{background:#e3f4ec;color:#1d6b49}
+.drive-status.pend{background:#fff1d6;color:#8a5a00}
+.drive-status.off{background:#eef1f4;color:#5d6b79}
+.drive-linha{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.drive-info{font-size:13px;color:var(--muted);margin:8px 0 0}
+.diag{font-size:13px;line-height:1.7}
+.diag b{color:var(--text)}
+details.passos{margin-top:12px;font-size:13px;line-height:1.6}
+details.passos summary{cursor:pointer;font-weight:bold;color:var(--primary)}
+details.passos code{background:#eef2f5;padding:1px 5px;border-radius:4px;word-break:break-all}
 </style>
 </head>
 
@@ -483,8 +503,10 @@ footer{
   <button onclick="abrir('obra',this)">Obras</button>
   <button onclick="abrir('diario',this)">Diário de obra</button>
   <button onclick="abrir('historico',this)">Relatórios</button>
-  <button onclick="abrir('backup',this)">Backup</button>
+  <button onclick="abrir('backup',this)">Backup / Drive</button>
 </nav>
+
+<div id="avisos" class="no-print"></div>
 
 <!-- PAINEL -->
 <section id="inicio" class="section active">
@@ -829,6 +851,15 @@ footer{
   <p>Proteja seus dados e transfira as informações da AGX Engenharia para outro dispositivo.</p>
 
   <div class="panel">
+    <div class="backup-icon">☁️</div>
+    <h3>Google Drive</h3>
+    <p>Com o Drive conectado, cada relatório salvo ou editado é enviado automaticamente para a pasta
+      <strong>AGX Relatórios de Obra</strong> no seu Google Drive. Se o celular apagar os dados ou você trocar de aparelho,
+      é só tocar em <strong>Recuperar relatórios do Drive</strong>.</p>
+    <div id="drivePainel"></div>
+  </div>
+
+  <div class="panel">
     <div class="backup-icon">💾</div>
     <h3>1. Exportar backup completo</h3>
 
@@ -864,7 +895,7 @@ footer{
       <input
         type="file"
         id="arquivoBackup"
-        accept=".json,application/json">
+        accept=".json,.txt,application/json,text/plain">
     </div>
 
     <button type="button" class="action" onclick="restaurarBackup()">
@@ -1080,6 +1111,10 @@ function esc(v){
   }[c]));
 }
 
+function marcarCadastrosPendentes(){
+  if(typeof cadastrosPendentes === "function") cadastrosPendentes(true);
+}
+
 async function gravar(){
   if(!dadosCarregados){
     alert(
@@ -1096,6 +1131,7 @@ async function gravar(){
       [KEY_PROFISSIONAIS]:profissoesSalvas,
       [KEY_EMPRESAS]:empresasSalvas
     });
+    marcarCadastrosPendentes();
     return;
   }
 
@@ -1103,6 +1139,7 @@ async function gravar(){
   localStorage.setItem(KEY_REL,JSON.stringify(relatorios));
   localStorage.setItem(KEY_PROFISSIONAIS,JSON.stringify(profissoesSalvas));
   localStorage.setItem(KEY_EMPRESAS,JSON.stringify(empresasSalvas));
+  marcarCadastrosPendentes();
 }
 
 /* =========================================
@@ -1224,6 +1261,7 @@ function atualizar(){
   mostrarRelatorios();
   renderizarListaEmpresas();
   atualizarStatusDados();
+  if(typeof mostrarAvisos === "function") mostrarAvisos();
 }
 
 function atualizarStatusDados(){
@@ -1249,7 +1287,9 @@ function atualizarStatusDados(){
 
   area.className = "status-dados " + (atrasado ? "alerta" : "ok");
   area.innerHTML =
-    `Os dados ficam salvos <strong>só neste aparelho e neste navegador</strong>; nada vai para a internet. ` +
+    (typeof driveConectado === "function" && driveConectado()
+      ? `Os relatórios ficam neste aparelho e têm <strong>cópia no Google Drive</strong> (pasta AGX Relatórios de Obra). `
+      : `Os dados ficam salvos <strong>só neste aparelho e neste navegador</strong>; conecte o Google Drive abaixo para ter uma cópia segura. `) +
     `Se o navegador for limpo, trocado ou reinstalado, eles se perdem. ${textoProtecao}<br><br>` +
     `${textoBackup} Baixe um backup ao fim de cada dia e guarde o arquivo no Google Drive, e-mail ou WhatsApp.`;
 }
@@ -2051,7 +2091,9 @@ el("formDiario").addEventListener("submit",async e=>{
     seguranca:el("seguranca").value,
     fotos:fotosAtuais.map(f=>({...f})),
     fiscal:el("fiscal").value,
-    funcao:el("funcao").value
+    funcao:el("funcao").value,
+    driveId:original ? original.driveId : undefined,
+    pendenteDrive:true
   };
 
   const relatoriosAnteriores = relatorios;
@@ -2110,13 +2152,15 @@ el("formDiario").addEventListener("submit",async e=>{
   renderizarSelecaoEmpresas();
   atualizar();
 
+  const msgDrive = await enviarAposSalvar(rel.id);
+
   if(foiEdicao){
-    alert("Relatório atualizado com sucesso!");
+    alert("Relatório atualizado com sucesso!" + msgDrive);
     verRelatorio(rel.id);
     return;
   }
 
-  alert("Relatório salvo com sucesso!");
+  alert("Relatório salvo com sucesso!" + msgDrive);
 
   abrir("historico",document.querySelectorAll("nav button")[3]);
 });
@@ -2300,6 +2344,7 @@ function mostrarRelatorios(){
             <th>Data</th>
             <th>Obra</th>
             <th>Efetivo</th>
+            <th>Drive</th>
             <th>Ações</th>
           </tr>
 
@@ -2308,6 +2353,7 @@ function mostrarRelatorios(){
               <td>${esc(dataBR(r.data))}${r.editadoEm ? `<span class="rel-editado">editado em ${esc(new Date(r.editadoEm).toLocaleDateString("pt-BR"))}</span>` : ""}</td>
               <td>${esc(r.obra)}</td>
               <td>${totalDoRelatorio(r)}</td>
+              <td>${seloDrive(r)}</td>
               <td>
                 <div class="actions">
                   <button type="button"
@@ -2320,6 +2366,13 @@ function mostrarRelatorios(){
                     class="action secondary"
                     onclick="editarRelatorio('${r.id}')">
                     ✏️ Editar
+                  </button>
+
+                  <button type="button"
+                    class="action secondary"
+                    onclick="compartilharRelatorio('${r.id}')"
+                    title="Envia o arquivo do relatório pelo menu de compartilhar (escolha Google Drive)">
+                    Enviar arquivo
                   </button>
 
                   <button type="button"
@@ -2342,10 +2395,12 @@ async function excluirRelatorio(id){
   }
 
   const anteriores = relatorios;
+  const removido = relatorios.find(r=>r.id===id);
   relatorios = relatorios.filter(r=>r.id!==id);
 
   try{
     await gravar();
+    if(removido && removido.driveId) excluirNoDrive(removido.driveId);
     if(relatorioEmEdicao===id){
       el("formDiario").reset();
     }
@@ -2672,17 +2727,6 @@ function restaurarBackup(){
 
   }
 
-  if(!confirm(
-    "ATENÇÃO!\n\n" +
-    "A restauração substituirá os dados atuais.\n\n" +
-    "Antes de continuar, recomendamos baixar um backup atual.\n\n" +
-    "Deseja continuar?"
-  )){
-
-    return;
-
-  }
-
   const leitor = new FileReader();
 
   leitor.onload = async function(){
@@ -2690,6 +2734,24 @@ function restaurarBackup(){
     try{
 
       const backup = JSON.parse(leitor.result);
+
+      // Arquivo de um relatório individual: soma aos atuais, sem apagar nada.
+      if(backup && backup.sistema === "AGX Engenharia" && backup.tipo === "relatorio"){
+        const n = await importarRelatorios([backup.relatorio], backup.obra ? [backup.obra] : []);
+        campo.value = "";
+        alert(n ? "Relatório importado. Ele já aparece em Relatórios e pode ser editado." : "Este relatório já estava no aparelho, na mesma versão ou mais nova.");
+        abrir("historico",document.querySelectorAll("nav button")[3]);
+        return;
+      }
+
+      if(!confirm(
+        "ATENÇÃO!\n\n" +
+        "A restauração substituirá os dados atuais.\n\n" +
+        "Antes de continuar, recomendamos baixar um backup atual.\n\n" +
+        "Deseja continuar?"
+      )){
+        return;
+      }
 
       // Verificar estrutura do arquivo.
       if(
@@ -2820,7 +2882,656 @@ carregarDados()
     atualizarSugestoesProfissionais();
     renderizarSelecaoEmpresas();
     atualizar();
+    renderDrive();
+    mostrarAvisos();
   });
+
+/* =========================================
+   11-B. ARQUIVO DE UM RELATÓRIO E IMPORTAÇÃO
+========================================= */
+
+function relatorioLimpo(r){
+  const c = {...r};
+  delete c.driveId;
+  delete c.pendenteDrive;
+  delete c.enviadoEm;
+  return c;
+}
+
+function conteudoRelatorio(r){
+  return JSON.stringify({
+    sistema:"AGX Engenharia",
+    tipo:"relatorio",
+    versaoApp:3,
+    exportadoEm:new Date().toISOString(),
+    obra:obras.find(o=>o.id===r.obraId) || null,
+    relatorio:relatorioLimpo(r)
+  });
+}
+
+function nomeArquivoRelatorio(r,ext=".json"){
+  const base = ("Relatorio " + dataBR(r.data).replace(/\//g,"-") + " - " + (r.obra || "obra"))
+    .normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+    .replace(/[^A-Za-z0-9 _.-]/g,"").replace(/\s+/g," ").trim();
+  return base + ext;
+}
+
+async function compartilharRelatorio(id){
+  const r = relatorios.find(x=>x.id===id);
+  if(!r) return;
+
+  const txt = conteudoRelatorio(r);
+  const opcoes = [
+    new File([txt],nomeArquivoRelatorio(r,".json"),{type:"application/json"}),
+    new File([txt],nomeArquivoRelatorio(r,".txt"),{type:"text/plain"})
+  ];
+
+  if(navigator.share && navigator.canShare){
+    for(const f of opcoes){
+      let pode = false;
+      try{ pode = navigator.canShare({files:[f]}); }catch(e){}
+      if(!pode) continue;
+      try{
+        await navigator.share({files:[f],title:"Relatório AGX " + dataBR(r.data)});
+      }catch(e){
+        if(e && e.name !== "AbortError") alert("Não foi possível compartilhar: " + e.message);
+      }
+      return;
+    }
+  }
+
+  // Sem menu de compartilhar (computador): baixa o arquivo.
+  const url = URL.createObjectURL(opcoes[0]);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = opcoes[0].name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+  alert("Arquivo do relatório baixado. Para guardar no Drive, envie esse arquivo para o Google Drive.");
+}
+
+function ordenarRelatorios(lista){
+  return [...lista].sort((a,b)=>
+    String(a.data||"").localeCompare(String(b.data||"")) ||
+    String(a.criadoEm||"").localeCompare(String(b.criadoEm||""))
+  );
+}
+
+function marcaTempo(r){
+  return String(r.editadoEm || r.criadoEm || "");
+}
+
+// Soma relatórios vindos do Drive ou de arquivo. Nunca apaga nada:
+// se o mesmo relatório já existe, fica a versão alterada por último.
+async function importarRelatorios(lista,obrasNovas=[],profsNovas=[],empresasNovas=[]){
+  const anteriores = {obras,relatorios,profissoesSalvas,empresasSalvas};
+  const mapa = new Map(relatorios.map(r=>[r.id,r]));
+  let n = 0;
+
+  (lista || []).forEach(r=>{
+    if(!r || typeof r !== "object" || !r.id) return;
+    const loc = mapa.get(r.id);
+
+    if(!loc){
+      mapa.set(r.id,{...r,pendenteDrive:!r.driveId});
+      n++;
+      return;
+    }
+
+    if(marcaTempo(r) > marcaTempo(loc)){
+      mapa.set(r.id,{...r,driveId:r.driveId || loc.driveId,pendenteDrive:!(r.driveId || loc.driveId)});
+      n++;
+    }else if(r.driveId && !loc.driveId){
+      loc.driveId = r.driveId;
+    }
+  });
+
+  const novasObras = [...obras];
+  (obrasNovas || []).forEach(o=>{
+    if(o && o.id && !novasObras.some(x=>x.id===o.id)) novasObras.push(o);
+  });
+
+  const novasProfs = [...profissoesSalvas];
+  (profsNovas || []).forEach(p=>{
+    if(typeof p === "string" && !novasProfs.some(x=>x.toLowerCase()===p.toLowerCase())) novasProfs.push(p);
+  });
+
+  const novasEmpresas = empresasSalvas.map(x=>({...x}));
+  (empresasNovas || []).forEach(x=>{
+    if(x && typeof x.nome === "string" && (x.tipo === "empreiteiro" || x.tipo === "subempreiteiro")){
+      registrarEmpresa(novasEmpresas,x.tipo,x.nome,x.responsavel || "");
+    }
+  });
+
+  relatorios = ordenarRelatorios([...mapa.values()]);
+  empresasSalvas = novasEmpresas;
+  obras = novasObras;
+  profissoesSalvas = novasProfs;
+
+  try{
+    await gravar();
+  }catch(err){
+    obras = anteriores.obras;
+    relatorios = anteriores.relatorios;
+    profissoesSalvas = anteriores.profissoesSalvas;
+    empresasSalvas = anteriores.empresasSalvas;
+    throw err;
+  }
+
+  atualizarSugestoesProfissionais();
+  renderizarSelecaoEmpresas();
+  atualizar();
+  return n;
+}
+
+/* =========================================
+   11-C. GOOGLE DRIVE
+   Cada relatório vira um arquivo na pasta "AGX Relatórios de Obra".
+   O app só enxerga os arquivos que ele mesmo criou (permissão drive.file).
+========================================= */
+
+// Para não precisar digitar em cada aparelho, cole aqui o ID do cliente OAuth.
+const GOOGLE_CLIENT_ID = "";
+
+const DRIVE_ESCOPO = "https://www.googleapis.com/auth/drive.file";
+const DRIVE_API = "https://www.googleapis.com/drive/v3";
+const DRIVE_UP = "https://www.googleapis.com/upload/drive/v3";
+const KEY_DRIVE = "agx_drive_v1";
+
+let driveToken = null;
+let sincronizando = null;
+let gisPromessa = null;
+let driveMsg = "";
+
+try{
+  const t = JSON.parse(sessionStorage.getItem("agx_drive_token") || "null");
+  if(t && t.exp > Date.now()) driveToken = t;
+}catch(e){}
+
+function cfgDrive(){
+  try{ return JSON.parse(localStorage.getItem(KEY_DRIVE)) || {}; }catch(e){ return {}; }
+}
+
+function salvarCfgDrive(mudancas){
+  const c = {...cfgDrive(),...mudancas};
+  try{ localStorage.setItem(KEY_DRIVE,JSON.stringify(c)); }catch(e){}
+  return c;
+}
+
+function clientIdDrive(){
+  return (cfgDrive().clientId || GOOGLE_CLIENT_ID || "").trim();
+}
+
+function driveConectado(){
+  return !!(clientIdDrive() && cfgDrive().conectado);
+}
+
+function driveTokenValido(){
+  return !!(driveConectado() && driveToken && driveToken.exp > Date.now());
+}
+
+function cadastrosPendentes(v){
+  salvarCfgDrive({cadPend:!!v});
+}
+
+function relatoriosPendentes(){
+  return relatorios.filter(r=>r.pendenteDrive || !r.driveId);
+}
+
+function seloDrive(r){
+  if(!driveConectado()) return '<span class="drive-status off">Só no aparelho</span>';
+  if(r.driveId && !r.pendenteDrive) return '<span class="drive-status ok">☁ No Drive</span>';
+  return '<span class="drive-status pend">⏳ Pendente</span>';
+}
+
+function carregarGIS(){
+  if(window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+  if(!gisPromessa){
+    gisPromessa = new Promise((ok,falha)=>{
+      const s = document.createElement("script");
+      s.src = "https://accounts.google.com/gsi/client";
+      s.async = true;
+      s.onload = ()=>ok();
+      s.onerror = ()=>{ gisPromessa = null; falha(new Error("sem_conexao")); };
+      document.head.appendChild(s);
+    });
+  }
+  return gisPromessa;
+}
+
+async function pedirToken(interativo){
+  const cid = clientIdDrive();
+  if(!cid) throw new Error("sem_client_id");
+  if(driveToken && driveToken.exp > Date.now()) return driveToken.v;
+  if(!interativo) throw new Error("precisa_login");
+
+  await carregarGIS();
+
+  return new Promise((ok,falha)=>{
+    const cliente = google.accounts.oauth2.initTokenClient({
+      client_id:cid,
+      scope:DRIVE_ESCOPO,
+      callback:resp=>{
+        if(!resp || resp.error){
+          falha(new Error(resp && resp.error || "login_cancelado"));
+          return;
+        }
+        driveToken = {v:resp.access_token,exp:Date.now() + (Number(resp.expires_in||3600) - 120) * 1000};
+        try{ sessionStorage.setItem("agx_drive_token",JSON.stringify(driveToken)); }catch(e){}
+        ok(driveToken.v);
+      },
+      error_callback:e=>falha(new Error(e && e.type === "popup_failed_to_open" ? "popup_bloqueado" : "login_cancelado"))
+    });
+    cliente.requestAccessToken({prompt:cfgDrive().conectado ? "" : "consent"});
+  });
+}
+
+async function driveApi(url,opcoes={}){
+  if(!driveToken) throw new Error("precisa_login");
+  const resp = await fetch(url,{
+    ...opcoes,
+    headers:{...(opcoes.headers || {}),Authorization:"Bearer " + driveToken.v}
+  });
+  if(resp.status === 401){
+    driveToken = null;
+    try{ sessionStorage.removeItem("agx_drive_token"); }catch(e){}
+    throw new Error("precisa_login");
+  }
+  if(!resp.ok){
+    const txt = await resp.text().catch(()=>"");
+    const e = new Error("drive_" + resp.status + " " + txt.slice(0,200));
+    e.status = resp.status;
+    throw e;
+  }
+  if(resp.status === 204) return null;
+  const tipo = resp.headers.get("content-type") || "";
+  return tipo.includes("json") ? resp.json() : resp.text();
+}
+
+async function pastaDrive(){
+  const c = cfgDrive();
+  if(c.pastaId){
+    try{
+      const f = await driveApi(`${DRIVE_API}/files/${encodeURIComponent(c.pastaId)}?fields=id,trashed`);
+      if(f && !f.trashed) return f.id;
+    }catch(e){
+      if(e.message === "precisa_login") throw e;
+    }
+  }
+
+  const q = encodeURIComponent("appProperties has { key='agx' and value='pasta' } and trashed=false");
+  const lista = await driveApi(`${DRIVE_API}/files?q=${q}&spaces=drive&fields=files(id)`);
+  let id = lista && lista.files && lista.files[0] && lista.files[0].id;
+
+  if(!id){
+    const f = await driveApi(`${DRIVE_API}/files?fields=id`,{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        name:"AGX Relatórios de Obra",
+        mimeType:"application/vnd.google-apps.folder",
+        appProperties:{agx:"pasta"}
+      })
+    });
+    id = f.id;
+  }
+
+  salvarCfgDrive({pastaId:id});
+  return id;
+}
+
+async function enviarArquivoDrive(id,meta,conteudo){
+  const b = "agx" + Math.random().toString(36).slice(2);
+  const corpo = new Blob([
+    `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`,
+    JSON.stringify(meta),
+    `\r\n--${b}\r\nContent-Type: application/json\r\n\r\n`,
+    conteudo,
+    `\r\n--${b}--`
+  ]);
+  const url = id
+    ? `${DRIVE_UP}/files/${encodeURIComponent(id)}?uploadType=multipart&fields=id`
+    : `${DRIVE_UP}/files?uploadType=multipart&fields=id`;
+  return driveApi(url,{
+    method:id ? "PATCH" : "POST",
+    headers:{"Content-Type":"multipart/related; boundary=" + b},
+    body:corpo
+  });
+}
+
+async function enviarOuCriar(idAtual,metaNovo,conteudo){
+  if(idAtual){
+    try{
+      const f = await enviarArquivoDrive(idAtual,{name:metaNovo.name,trashed:false},conteudo);
+      return f.id;
+    }catch(e){
+      // Arquivo apagado no Drive: cria de novo.
+      if(e.status !== 404) throw e;
+    }
+  }
+  const f = await enviarArquivoDrive(null,metaNovo,conteudo);
+  return f.id;
+}
+
+async function enviarRelatorioDrive(r,pasta){
+  const id = await enviarOuCriar(r.driveId,{
+    name:nomeArquivoRelatorio(r),
+    mimeType:"application/json",
+    parents:[pasta],
+    appProperties:{agx:"relatorio",agxId:String(r.id).slice(0,100)}
+  },conteudoRelatorio(r));
+  r.driveId = id;
+  r.pendenteDrive = false;
+  r.enviadoEm = new Date().toISOString();
+}
+
+async function sincronizarDrive(interativo){
+  if(sincronizando) return sincronizando;
+
+  sincronizando = (async()=>{
+    await pedirToken(interativo);
+    driveMsg = "Enviando para o Drive…";
+    renderDrive();
+
+    const pasta = await pastaDrive();
+    let enviados = 0, erros = 0;
+
+    for(const r of relatoriosPendentes()){
+      try{
+        await enviarRelatorioDrive(r,pasta);
+        enviados++;
+        await gravar();
+      }catch(e){
+        if(e.message === "precisa_login") throw e;
+        console.error("Falha ao enviar relatório",r.id,e);
+        erros++;
+      }
+    }
+
+    const c = cfgDrive();
+    if(c.cadPend || !c.cadId){
+      const id = await enviarOuCriar(c.cadId,{
+        name:"AGX cadastros de obras.json",
+        mimeType:"application/json",
+        parents:[pasta],
+        appProperties:{agx:"cadastros"}
+      },JSON.stringify({sistema:"AGX Engenharia",tipo:"cadastros",obras,profissionais:profissoesSalvas,empresas:empresasSalvas}));
+      salvarCfgDrive({cadId:id,cadPend:false});
+    }
+
+    const restantes = [];
+    for(const id of (cfgDrive().excluir || [])){
+      try{
+        await driveApi(`${DRIVE_API}/files/${encodeURIComponent(id)}?fields=id`,{
+          method:"PATCH",
+          headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({trashed:true})
+        });
+      }catch(e){
+        if(e.message === "precisa_login") throw e;
+        if(e.status !== 404) restantes.push(id);
+      }
+    }
+    salvarCfgDrive({excluir:restantes,ultimaSync:new Date().toISOString()});
+
+    return {enviados,erros};
+  })().finally(()=>{
+    sincronizando = null;
+    driveMsg = "";
+    mostrarRelatorios();
+    renderDrive();
+    mostrarAvisos();
+  });
+
+  return sincronizando;
+}
+
+function msgErroDrive(e){
+  const m = e && e.message || "";
+  if(m === "sem_client_id") return "Informe o ID do cliente do Google na aba Backup / Drive.";
+  if(m === "popup_bloqueado") return "O navegador bloqueou a janela de login do Google. Permita pop-ups para este site e tente de novo.";
+  if(m === "login_cancelado" || m === "access_denied") return "O login no Google foi cancelado.";
+  if(m === "precisa_login") return "Entre de novo na sua conta Google (botão Conectar).";
+  if(m === "sem_conexao" || m === "Failed to fetch") return "Sem internet no momento. O relatório fica pendente e é enviado depois.";
+  if(/drive_403/.test(m)) return "O Google recusou o acesso. Confira se a Google Drive API está ativada no projeto do Google Cloud.";
+  return "Erro ao falar com o Google Drive: " + m;
+}
+
+async function enviarAposSalvar(id){
+  if(!driveConectado()){
+    return "\n\nAtenção: este relatório está guardado só neste aparelho. " +
+      "Conecte o Google Drive na aba Backup / Drive para ter uma cópia segura.";
+  }
+  if(cfgDrive().auto === false){
+    return "\n\nO envio automático ao Drive está desligado. Use \"Enviar pendentes agora\".";
+  }
+  if(!driveTokenValido()){
+    mostrarAvisos();
+    return "\n\nO envio ao Drive ficou pendente: toque em \"Enviar agora\" no aviso amarelo do topo.";
+  }
+  try{
+    const r = await sincronizarDrive(false);
+    return r.erros ? "\n\nAlguns arquivos não foram enviados ao Drive e ficaram pendentes." : "\n\nCópia salva no Google Drive. ☁";
+  }catch(e){
+    return "\n\nNão foi possível enviar ao Drive agora (" + msgErroDrive(e) + "). O relatório ficou pendente.";
+  }
+}
+
+function excluirNoDrive(driveId){
+  const lista = cfgDrive().excluir || [];
+  if(!lista.includes(driveId)) lista.push(driveId);
+  salvarCfgDrive({excluir:lista});
+  if(driveTokenValido()) sincronizarDrive(false).catch(()=>{});
+}
+
+async function conectarDrive(){
+  const campo = el("driveClientId");
+  if(campo){
+    const v = campo.value.trim();
+    if(v && !/\.apps\.googleusercontent\.com$/.test(v)){
+      alert("O ID do cliente deve terminar em .apps.googleusercontent.com");
+      return;
+    }
+    salvarCfgDrive({clientId:v});
+  }
+  if(!clientIdDrive()){
+    alert("Cole o ID do cliente do Google (veja o passo a passo abaixo do campo).");
+    return;
+  }
+  try{
+    await pedirToken(true);
+    salvarCfgDrive({conectado:true,auto:cfgDrive().auto !== false});
+    const r = await sincronizarDrive(true);
+    alert("Google Drive conectado!\n\nRelatórios enviados agora: " + r.enviados +
+      (r.erros ? "\nCom erro (ficaram pendentes): " + r.erros : "") +
+      "\n\nDaqui em diante, cada relatório salvo ou editado vai para a pasta \"AGX Relatórios de Obra\".");
+  }catch(e){
+    alert(msgErroDrive(e));
+  }
+  renderDrive();
+  mostrarAvisos();
+  mostrarRelatorios();
+}
+
+async function enviarPendentesAgora(){
+  try{
+    const r = await sincronizarDrive(true);
+    alert(r.enviados
+      ? "Enviados ao Drive: " + r.enviados + (r.erros ? "\nCom erro: " + r.erros : "")
+      : (r.erros ? "Não foi possível enviar " + r.erros + " relatório(s)." : "Tudo já está no Drive."));
+  }catch(e){
+    alert(msgErroDrive(e));
+  }
+}
+
+async function recuperarDoDrive(){
+  if(!dadosCarregados){
+    alert("Os dados deste aparelho não abriram. Recarregue o app antes de recuperar do Drive.");
+    return;
+  }
+  try{
+    await pedirToken(true);
+    salvarCfgDrive({conectado:true});
+    const pasta = await pastaDrive();
+
+    driveMsg = "Procurando relatórios no Drive…";
+    renderDrive();
+
+    const arquivos = [];
+    let pagina = "";
+    do{
+      const q = encodeURIComponent(`'${pasta}' in parents and trashed=false`);
+      const r = await driveApi(`${DRIVE_API}/files?q=${q}&pageSize=200&fields=nextPageToken,files(id,name,appProperties)` + (pagina ? "&pageToken=" + encodeURIComponent(pagina) : ""));
+      arquivos.push(...(r.files || []));
+      pagina = r.nextPageToken || "";
+    }while(pagina);
+
+    const rels = [];
+    let obrasD = [], profsD = [], empD = [];
+
+    for(let i=0;i<arquivos.length;i++){
+      const f = arquivos[i];
+      const tipo = f.appProperties && f.appProperties.agx;
+      if(tipo !== "relatorio" && tipo !== "cadastros") continue;
+      driveMsg = `Baixando ${i+1} de ${arquivos.length}…`;
+      renderDrive();
+      try{
+        const txt = await driveApi(`${DRIVE_API}/files/${encodeURIComponent(f.id)}?alt=media`);
+        const d = typeof txt === "string" ? JSON.parse(txt) : txt;
+        if(tipo === "cadastros"){
+          obrasD = obrasD.concat(d.obras || []);
+          profsD = profsD.concat(d.profissionais || []);
+          empD = empD.concat(d.empresas || []);
+          salvarCfgDrive({cadId:f.id});
+        }else if(d && d.relatorio){
+          rels.push({...d.relatorio,driveId:f.id,pendenteDrive:false});
+          if(d.obra) obrasD.push(d.obra);
+        }
+      }catch(e){
+        if(e.message === "precisa_login") throw e;
+        console.error("Arquivo ignorado",f.name,e);
+      }
+    }
+
+    const n = await importarRelatorios(rels,obrasD,profsD,empD);
+    driveMsg = "";
+    renderDrive();
+    alert(`Recuperação concluída.\n\nRelatórios encontrados no Drive: ${rels.length}\nTrazidos ou atualizados neste aparelho: ${n}`);
+    abrir("historico",document.querySelectorAll("nav button")[3]);
+  }catch(e){
+    driveMsg = "";
+    renderDrive();
+    alert(msgErroDrive(e));
+  }
+}
+
+function desconectarDrive(){
+  if(!confirm("Desconectar o Google Drive neste aparelho? Os arquivos que já estão no Drive continuam lá.")) return;
+  try{
+    if(driveToken && window.google && google.accounts) google.accounts.oauth2.revoke(driveToken.v,()=>{});
+  }catch(e){}
+  driveToken = null;
+  try{ sessionStorage.removeItem("agx_drive_token"); }catch(e){}
+  salvarCfgDrive({conectado:false});
+  renderDrive();
+  mostrarAvisos();
+  mostrarRelatorios();
+}
+
+function alternarAutoDrive(v){
+  salvarCfgDrive({auto:!!v});
+}
+
+function renderDrive(){
+  const box = el("drivePainel");
+  if(!box) return;
+
+  const c = cfgDrive();
+  const cid = clientIdDrive();
+  const conectado = driveConectado();
+  const pend = relatoriosPendentes().length;
+  const arquivoLocal = location.protocol === "file:";
+
+  if(cid && !arquivoLocal) carregarGIS().catch(()=>{});
+
+  const passos = `
+    <details class="passos"${cid ? "" : " open"}>
+      <summary>Como conseguir o ID do cliente (só uma vez, uns 10 minutos)</summary>
+      <ol>
+        <li>Abra <code>console.cloud.google.com</code> com a conta Google da AGX e crie um projeto (ex.: "AGX Obras").</li>
+        <li>Em <b>APIs e serviços › Biblioteca</b>, procure <b>Google Drive API</b> e clique em <b>Ativar</b>.</li>
+        <li>Em <b>Tela de permissão OAuth</b>, escolha <b>Externo</b>, preencha o nome do app e o seu e-mail. Em <b>Usuários de teste</b>, adicione os e-mails que vão usar o app.</li>
+        <li>Em <b>Credenciais › Criar credenciais › ID do cliente OAuth</b>, escolha <b>Aplicativo da Web</b>. Em <b>Origens JavaScript autorizadas</b>, adicione: <code>${esc(location.origin)}</code></li>
+        <li>Copie o <b>ID do cliente</b> (termina em <code>.apps.googleusercontent.com</code>), cole no campo acima e toque em <b>Conectar Google Drive</b>.</li>
+      </ol>
+      <p>O app pede só a permissão de mexer nos arquivos que ele mesmo cria no seu Drive; ele não vê seus outros arquivos.</p>
+    </details>`;
+
+  box.innerHTML = `
+    ${arquivoLocal ? `<div class="aviso alerta">O app está aberto direto de um arquivo do aparelho. O login do Google só funciona com o app aberto pelo endereço da internet (https).</div>` : ""}
+    <p>
+      Situação:
+      ${conectado
+        ? '<span class="drive-status ok">Conectado</span>'
+        : '<span class="drive-status off">Não conectado</span>'}
+      ${conectado ? (pend ? ` <span class="drive-status pend">${pend} pendente${pend>1?"s":""}</span>` : ' <span class="drive-status ok">Tudo no Drive</span>') : ""}
+    </p>
+    ${driveMsg ? `<p class="drive-info"><b>${esc(driveMsg)}</b></p>` : ""}
+    ${c.ultimaSync ? `<p class="drive-info">Última sincronização: ${esc(new Date(c.ultimaSync).toLocaleString("pt-BR"))}</p>` : ""}
+
+    <div class="field" style="margin-top:14px">
+      <label for="driveClientId">ID do cliente do Google (OAuth)</label>
+      <input id="driveClientId" value="${esc(c.clientId || GOOGLE_CLIENT_ID)}" placeholder="000000000000-xxxx.apps.googleusercontent.com" autocomplete="off">
+    </div>
+
+    <div class="drive-linha">
+      <button type="button" class="action" onclick="conectarDrive()">${conectado ? "Reconectar" : "Conectar Google Drive"}</button>
+      ${conectado ? `<button type="button" class="action" onclick="enviarPendentesAgora()">Enviar pendentes agora</button>` : ""}
+      <button type="button" class="action secondary" onclick="recuperarDoDrive()" ${cid ? "" : "disabled"}>Recuperar relatórios do Drive</button>
+      ${c.pastaId ? `<a class="action secondary" style="text-decoration:none;display:inline-block;padding:12px 18px;border-radius:7px;background:#e8eef2;color:var(--primary);font-weight:bold;font-size:13px" href="https://drive.google.com/drive/folders/${encodeURIComponent(c.pastaId)}" target="_blank" rel="noopener">Abrir pasta no Drive</a>` : ""}
+      ${conectado ? `<button type="button" class="action danger" onclick="desconectarDrive()">Desconectar</button>` : ""}
+    </div>
+
+    ${conectado ? `<div class="checkline" style="margin-top:14px">
+      <input type="checkbox" id="driveAuto" ${c.auto === false ? "" : "checked"} onchange="alternarAutoDrive(this.checked)">
+      <label for="driveAuto">Enviar automaticamente ao Drive sempre que salvar ou editar um relatório</label>
+    </div>` : ""}
+
+    ${passos}
+
+    <p class="drive-info">Sem configurar nada: em <b>Relatórios</b>, o botão <b>Enviar arquivo</b> abre o menu de compartilhar do celular; escolha <b>Drive</b> para guardar o relatório lá. Para trazer de volta, use <b>Restaurar backup</b> e escolha esse arquivo.</p>`;
+}
+
+/* =========================================
+   11-D. AVISOS E DIAGNÓSTICO
+========================================= */
+
+function mostrarAvisos(){
+  const box = el("avisos");
+  if(!box) return;
+  const partes = [];
+
+  if(driveConectado()){
+    const pend = relatoriosPendentes().length;
+    if(pend && !sincronizando){
+      partes.push(`<div class="aviso alerta">
+        <b>${pend} relatório${pend>1?"s":""} ainda não ${pend>1?"foram enviados":"foi enviado"} ao Google Drive.</b>
+        <div class="actions"><button type="button" class="action" onclick="enviarPendentesAgora()">Enviar agora</button></div>
+      </div>`);
+    }
+  }else if(relatorios.length){
+    partes.push(`<div class="aviso info">
+      Seus relatórios estão guardados <b>só neste aparelho</b>. Se o navegador limpar os dados, eles se perdem.
+      Conecte o Google Drive para ter uma cópia segura.
+      <div class="actions"><button type="button" class="action" onclick="abrir('backup',document.querySelectorAll('nav button')[4])">Conectar o Drive</button></div>
+    </div>`);
+  }
+
+  box.innerHTML = partes.join("");
+}
+
 
 /* =========================================
    12. INSTALAÇÃO PWA
