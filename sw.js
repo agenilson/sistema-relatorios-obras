@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "agx-obras-v13";
+const CACHE_NAME = "agx-obras-v14";
 
 const APP_FILES = [
   "./",
@@ -38,7 +38,9 @@ self.addEventListener("fetch", event => {
 
   if (
     request.method !== "GET" ||
-    url.origin !== self.location.origin
+    url.origin !== self.location.origin ||
+    // O app da M4 fica nesta subpasta e tem o próprio sw.js.
+    url.pathname.startsWith(new URL("./m4/",self.location).pathname)
   ) return;
 
   if (request.mode === "navigate") {
