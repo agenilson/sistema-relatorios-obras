@@ -53,6 +53,11 @@ header{
   color:var(--primary);
 }
 .brand small{color:var(--muted)}
+.envio{display:flex;flex-wrap:wrap;gap:10px;width:100%}
+.envio button{flex:1 1 150px;min-height:52px;font-size:15px}
+button.action.zap{background:#157a43;color:#fff}
+button.action.drive{background:#1a5fc4;color:#fff}
+#dicaEnvio{position:fixed;top:12px;left:12px;right:12px;z-index:99;background:#1b1b1b;color:#fff;border:3px solid #f5dd2a;border-radius:12px;padding:14px 16px;font-size:16px;line-height:1.4;text-align:center}
 .brand{display:flex;align-items:center;gap:14px}
 .brand img{height:76px;width:auto;display:block}
 .emp-dados{font-size:13px;line-height:1.7;margin:0}
@@ -877,9 +882,8 @@ details.passos code{background:#eef2f5;padding:1px 5px;border-radius:4px;word-br
   <div class="panel">
     <div class="backup-icon">☁️</div>
     <h3>Compartilhar relatórios (WhatsApp, Drive, e-mail…)</h3>
-    <p>Depois de salvar um relatório, toque em <strong>📤 Compartilhar PDF</strong>. O celular abre o menu de
-      compartilhar: escolha <strong>WhatsApp</strong> e o grupo, ou <strong>Drive</strong> (escolha o e-mail e a pasta),
-      e-mail ou onde quiser. Guarde também uma cópia no Drive: o PDF pode ser restaurado e editado no app.</p>
+    <p>Depois de salvar um relatório, toque em <strong>Salvar no celular</strong>, <strong>WhatsApp</strong> ou <strong>Drive</strong>.
+      No WhatsApp e no Drive, o celular abre um menu: toque no ícone do app e escolha o grupo ou a pasta. Guarde também uma cópia no Drive: o PDF pode ser restaurado e editado no app.</p>
     <div id="drivePainel"></div>
   </div>
 
@@ -2586,12 +2590,7 @@ function mostrarRelatorios(){
                     ✏️ Editar
                   </button>
 
-                  <button type="button"
-                    class="action secondary"
-                    onclick="compartilharRelatorio('${r.id}')"
-                    title="Envia o PDF para WhatsApp, Drive, e-mail ou outro app">
-                    📤 Compartilhar PDF
-                  </button>
+                  ${botoesEnvio(r.id)}
 
                   <button type="button"
                     class="action danger"
@@ -2735,8 +2734,8 @@ function verRelatorio(id){
 
   area.innerHTML = `
     <div id="avisoDriveRel" class="no-print aviso ${temCopiaDrive(r) ? "info" : "alerta"}" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
-      <span>${temCopiaDrive(r) ? "✔ Relatório pronto e já compartilhado." : "Relatório pronto. Envie o PDF para o WhatsApp, Drive ou e-mail."}</span>
-      <button type="button" class="action" onclick="compartilharRelatorio('${r.id}')">📤 Compartilhar PDF</button>
+      <span>${temCopiaDrive(r) ? "✔ Relatório pronto e já compartilhado." : "Relatório pronto. O que deseja fazer com o PDF?"}</span>
+      <div class="envio">${botoesEnvio(r.id)}</div>
     </div>
     <div class="rel">
 
@@ -2838,13 +2837,7 @@ function verRelatorio(id){
     </div>
 
     <div class="no-print actions">
-      <button type="button" class="action" onclick="compartilharRelatorio('${r.id}')">
-        📤 Compartilhar PDF
-      </button>
-
-      <button type="button" class="action secondary" onclick="baixarPdf('${r.id}')">
-        ⬇ Baixar PDF
-      </button>
+      ${botoesEnvio(r.id)}
 
       <button type="button" class="action secondary" onclick="window.print()">
         🖨 Imprimir
@@ -3161,7 +3154,46 @@ function nomeArquivoRelatorio(r,ext=".json"){
   return base + ext;
 }
 
-async function compartilharRelatorio(id){
+function botoesEnvio(id){
+  return `
+    <button type="button" class="action" onclick="baixarPdf('${id}')">⬇ Salvar no celular</button>
+    <button type="button" class="action zap" onclick="compartilharRelatorio('${id}','whatsapp')">💬 WhatsApp</button>
+    <button type="button" class="action drive" onclick="compartilharRelatorio('${id}','drive')">☁ Drive</button>`;
+}
+
+// O celular não deixa um site mandar arquivo direto para um app escolhido:
+// ele abre o menu dele. A dica diz em qual ícone tocar.
+const DICAS_ENVIO = {
+  whatsapp:"No menu que abrir, toque em <b>WhatsApp</b> e escolha o grupo ou a pessoa.",
+  drive:"No menu que abrir, toque em <b>Drive</b>, escolha a pasta e toque em <b>Salvar</b>."
+};
+
+function mostrarDica(html,ms){
+  esconderDica();
+  const d = document.createElement("div");
+  d.id = "dicaEnvio";
+  d.className = "no-print";
+  d.setAttribute("role","status");
+  d.innerHTML = html;
+  document.body.appendChild(d);
+  if(ms) setTimeout(()=>d.remove(),ms);
+}
+
+function esconderDica(){
+  const d = el("dicaEnvio");
+  if(d) d.remove();
+}
+
+async function compartilharRelatorio(id,destino){
+  mostrarDica("Preparando o PDF…");
+  try{
+    await enviarPdf(id,destino);
+  }finally{
+    esconderDica();
+  }
+}
+
+async function enviarPdf(id,destino){
   const r = relatorios.find(x=>x.id===id);
   if(!r) return;
 
@@ -3198,6 +3230,7 @@ async function compartilharRelatorio(id){
       try{ pode = navigator.canShare({files:[f]}); }catch(e){}
       if(!pode) continue;
       try{
+        if(DICAS_ENVIO[destino]) mostrarDica(DICAS_ENVIO[destino]); else esconderDica();
         await navigator.share({files:[f],title:"Relatório M4 " + dataBR(r.data)});
         r.compartilhadoEm = new Date().toISOString();
         try{ await gravar(); }catch(e){}
@@ -3217,7 +3250,7 @@ async function compartilharRelatorio(id){
         // O celular só deixa abrir o menu logo depois do toque. Se o PDF
         // demorou para ficar pronto, basta tocar de novo.
         if(esperou && pdf && e.name === "NotAllowedError"){
-          alert("O PDF ficou pronto. Toque de novo em \"📤 Compartilhar PDF\".");
+          alert("O PDF ficou pronto. Toque de novo no botão para enviar.");
           return;
         }
       }
@@ -3237,8 +3270,9 @@ async function compartilharRelatorio(id){
   alert(
     (ultimoErro ? "O celular não deixou abrir o menu de compartilhar.\n\n" : "") +
     "O arquivo do relatório foi baixado (pasta Downloads):\n" + f.name + "\n\n" +
-    "Para guardar no Drive: abra o app Google Drive, toque em +, depois em Fazer upload, " +
-    "e escolha esse arquivo em Downloads."
+    (destino === "whatsapp"
+      ? "Para enviar: abra o WhatsApp, entre no grupo, toque em anexar, depois em Documento, e escolha esse arquivo."
+      : "Para guardar no Drive: abra o app Google Drive, toque em +, depois em Fazer upload, e escolha esse arquivo em Downloads.")
   );
 }
 
@@ -3600,7 +3634,7 @@ function msgErroDrive(e){
 
 async function enviarAposSalvar(id){
   if(!driveConectado()){
-    return "\n\nAgora toque em \"📤 Compartilhar PDF\" e escolha para onde enviar: grupo do WhatsApp, Drive, e-mail…";
+    return "\n\nAgora escolha: Salvar no celular, WhatsApp ou Drive.";
   }
   if(cfgDrive().auto === false){
     return "\n\nO envio automático ao Drive está desligado. Use \"Enviar pendentes agora\".";
@@ -3813,7 +3847,7 @@ function mostrarAvisos(){
     if(sem){
       partes.push(`<div class="aviso alerta">
         <b>${sem} relatório${sem>1?"s":""} ainda não compartilhado${sem>1?"s":""}.</b> Enquanto isso, ${sem>1?"eles só existem":"ele só existe"} neste celular.
-        Abra o relatório e toque em <b>📤 Compartilhar PDF</b> (WhatsApp, Drive, e-mail…).
+        Abra o relatório e envie pelo botão <b>WhatsApp</b> ou <b>Drive</b>.
         <div class="actions"><button type="button" class="action" onclick="abrir('historico',document.querySelectorAll('nav button')[3])">Ver relatórios</button></div>
       </div>`);
     }
@@ -4196,7 +4230,7 @@ async function abrirPdfParaEditar(arquivo){
   if(!rel || !idOk(rel.id) || (rel.obraId && !idOk(rel.obraId))){
     alert(
       "Este PDF não tem os dados para edição.\n\n" +
-      "Só abrem para editar os PDFs criados pelos botões \"Compartilhar PDF\" ou \"Baixar PDF\" do app. " +
+      "Só abrem para editar os PDFs criados pelos botões \"Salvar no celular\", \"WhatsApp\" ou \"Drive\" do app. " +
       "PDF salvo pelo botão Imprimir, escaneado ou de outro programa não abre."
     );
     return false;
@@ -4249,9 +4283,11 @@ async function baixarPdf(id){
   const r = relatorios.find(x=>x.id===id);
   if(!r) return;
   let pdf;
+  mostrarDica("Preparando o PDF…");
   try{
     pdf = await prepararPdf(id);
   }catch(e){
+    esconderDica();
     alert("Não foi possível montar o PDF agora. Verifique a internet e tente de novo.");
     return;
   }
@@ -4263,6 +4299,7 @@ async function baixarPdf(id){
   a.click();
   a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1500);
+  mostrarDica("✔ PDF salvo. Procure na pasta <b>Downloads</b> (no iPhone, no app <b>Arquivos</b>).",6000);
 }
 
 // Prepara o PDF assim que o relatório é aberto, para o compartilhamento sair na hora do toque.
