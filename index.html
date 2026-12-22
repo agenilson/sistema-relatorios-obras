@@ -477,6 +477,7 @@ footer{
 .drive-info{font-size:13px;color:var(--muted);margin:8px 0 0}
 .diag{font-size:13px;line-height:1.7}
 .diag b{color:var(--text)}
+.btn-abrir-pdf{display:inline-block;cursor:pointer;background:var(--primary);color:#fff;padding:14px 20px;border-radius:7px;font-weight:bold}
 details.passos{margin-top:12px;font-size:13px;line-height:1.6}
 details.passos summary{cursor:pointer;font-weight:bold;color:var(--primary)}
 details.passos code{background:#eef2f5;padding:1px 5px;border-radius:4px;word-break:break-all}
@@ -603,6 +604,8 @@ details.passos code{background:#eef2f5;padding:1px 5px;border-radius:4px;word-br
 <!-- DIÁRIO DE OBRA -->
 <section id="diario" class="section">
   <h2>Diário de obra</h2>
+
+  <div class="no-print" style="margin-bottom:14px"><label class="action btn-abrir-pdf" for="arquivoPdfEditar">📂 Abrir PDF para editar</label></div>
 
   <div id="avisoEdicaoRel" class="aviso-edicao no-print" style="display:none"></div>
 
@@ -836,6 +839,13 @@ details.passos code{background:#eef2f5;padding:1px 5px;border-radius:4px;word-br
   <h2>Relatórios registrados</h2>
 
   <div class="panel">
+    <h3>Editar um relatório a partir do PDF</h3>
+    <p class="foto-resumo">Escolha o PDF de um relatório feito por este app (do Drive, WhatsApp ou Downloads). Ele abre aqui com textos e fotos, pronto para editar.</p>
+    <label class="action btn-abrir-pdf" for="arquivoPdfEditar">📂 Abrir PDF para editar</label>
+    <input type="file" id="arquivoPdfEditar" class="input-oculto" accept=".pdf,application/pdf">
+  </div>
+
+  <div class="panel">
     <div id="listaRelatorios" class="empty">
       Nenhum relatório registrado.
     </div>
@@ -888,8 +898,8 @@ details.passos code{background:#eef2f5;padding:1px 5px;border-radius:4px;word-br
     <p>
       Selecione um arquivo de backup AGX salvo anteriormente
       para recuperar suas informações. Também aceita o PDF de um
-      relatório salvo no Drive pelo app: ele volta para a lista,
-      editável, sem apagar nada.
+      relatório salvo no Drive pelo app: ele abre direto para edição,
+      sem apagar nada.
     </p>
 
     <div class="field">
@@ -1003,13 +1013,84 @@ async function idbLer(chave){
   });
 }
 
-async function idbGravar(pares){
+/*
+  O app pode ficar aberto em duas janelas (app instalado + navegador).
+  Cada gravação leva uma marca (KEY_REV). Se outra janela gravou depois da
+  última leitura desta, as listas são somadas antes de salvar, para que uma
+  janela antiga nunca apague cadastros feitos na outra.
+*/
+const KEY_REV = "agx_rev";
+let revConhecida;
+let baseLida = {obras:new Map(),empresas:new Map(),relatorios:new Map()};
+
+const marcaCadastro = x=>JSON.stringify(x);
+const marcaRel = r=>[r.criadoEm,r.editadoEm,r.compartilhadoEm,r.driveId,r.pendenteDrive,r.obra].join("|");
+
+function guardarBase(o,emp,rel){
+  baseLida = {
+    obras:new Map(o.map(x=>[x.id,marcaCadastro(x)])),
+    empresas:new Map(emp.map(x=>[x.id,marcaCadastro(x)])),
+    relatorios:new Map(rel.map(x=>[x.id,marcaRel(x)]))
+  };
+}
+
+function mesclarLista(minha,banco,base,marca){
+  if(!Array.isArray(banco)) return minha;
+  const noBanco = new Map(banco.map(x=>[x.id,x]));
+  const meus = new Set(minha.map(x=>x.id));
+  return minha
+    // Conhecido antes e ausente do banco: foi excluído na outra janela.
+    .filter(x=>!base.has(x.id) || noBanco.has(x.id))
+    // Não mudou aqui: vale a versão do banco.
+    .map(x=>noBanco.has(x.id) && base.get(x.id)===marca(x) ? noBanco.get(x.id) : x)
+    // Novo no banco: foi cadastrado na outra janela.
+    .concat(banco.filter(x=>!meus.has(x.id) && !base.has(x.id)));
+}
+
+async function idbGravarTudo(){
   const db = await abrirDB();
   return new Promise((resolve,reject)=>{
     const tx = db.transaction(DB_STORE,"readwrite");
     const store = tx.objectStore(DB_STORE);
-    Object.entries(pares).forEach(([k,v])=>store.put(v,k));
-    tx.oncomplete = ()=>resolve();
+    const rev = gerarId();
+    let final = {o:obras,r:relatorios,p:profissoesSalvas,e:empresasSalvas};
+
+    const escrever = ()=>{
+      store.put(final.o,KEY_OBRAS);
+      store.put(final.r,KEY_REL);
+      store.put(final.p,KEY_PROFISSIONAIS);
+      store.put(final.e,KEY_EMPRESAS);
+      store.put(rev,KEY_REV);
+    };
+
+    const pedRev = store.get(KEY_REV);
+    pedRev.onsuccess = ()=>{
+      if(pedRev.result === undefined || pedRev.result === revConhecida){
+        escrever();
+        return;
+      }
+      const po = store.get(KEY_OBRAS), pr = store.get(KEY_REL),
+            pp = store.get(KEY_PROFISSIONAIS), pe = store.get(KEY_EMPRESAS);
+      pe.onsuccess = ()=>{
+        final = {
+          o:mesclarLista(final.o,po.result,baseLida.obras,marcaCadastro),
+          r:mesclarLista(final.r,pr.result,baseLida.relatorios,marcaRel),
+          e:mesclarLista(final.e,pe.result,baseLida.empresas,marcaCadastro),
+          p:[...new Set([...(pp.result || []),...final.p])]
+        };
+        escrever();
+      };
+    };
+
+    tx.oncomplete = ()=>{
+      revConhecida = rev;
+      obras = final.o;
+      relatorios = final.r;
+      profissoesSalvas = final.p;
+      empresasSalvas = final.e;
+      guardarBase(obras,empresasSalvas,relatorios);
+      resolve();
+    };
     tx.onerror = ()=>reject(tx.error);
     tx.onabort = ()=>reject(tx.error || new Error("Gravação cancelada"));
   });
@@ -1019,6 +1100,7 @@ async function carregarDados(){
   if(!usarLocalStorage){
     try{
       const jaMigrado = localStorage.getItem(KEY_MIGRADO) === "1";
+      revConhecida = await idbLer(KEY_REV);
       const o = await idbLer(KEY_OBRAS);
 
       if(o === undefined && !jaMigrado){
@@ -1027,12 +1109,7 @@ async function carregarDados(){
         relatorios = carregar(KEY_REL);
         profissoesSalvas = carregar(KEY_PROFISSIONAIS);
         empresasSalvas = carregar(KEY_EMPRESAS);
-        await idbGravar({
-          [KEY_OBRAS]:obras,
-          [KEY_REL]:relatorios,
-          [KEY_PROFISSIONAIS]:profissoesSalvas,
-          [KEY_EMPRESAS]:empresasSalvas
-        });
+        await idbGravarTudo();
         try{ localStorage.setItem(KEY_MIGRADO,"1"); }catch(e){}
       }else{
         obras = Array.isArray(o) ? o : [];
@@ -1042,6 +1119,7 @@ async function carregarDados(){
         empresasSalvas = Array.isArray(emp) ? emp : [];
         relatorios = Array.isArray(r) ? r : [];
         profissoesSalvas = Array.isArray(p) ? p : [];
+        guardarBase(obras,empresasSalvas,relatorios);
       }
     }catch(err){
       // Não troca para um armazenamento vazio: isso faria o app parecer
@@ -1069,8 +1147,10 @@ async function carregarDados(){
     (e.tipo === "empreiteiro" || e.tipo === "subempreiteiro")
   );
 
-  // Pede ao navegador para não apagar os dados automaticamente.
   dadosCarregados = true;
+  await recuperarCadastros();
+
+  // Pede ao navegador para não apagar os dados automaticamente.
 
   if(navigator.storage && navigator.storage.persist){
     navigator.storage.persist()
@@ -1078,6 +1158,108 @@ async function carregarDados(){
       .catch(()=>{});
   }
 }
+
+/*
+  Segunda cópia dos cadastros (obras, empreiteiros, subempreiteiros e
+  profissões), separada do banco principal. Se uma lista sumir do banco,
+  ela volta sozinha ao abrir o app.
+*/
+const KEY_COPIA = "agx_cadastros_copia_v1";
+
+function lerCopiaCadastros(){
+  try{
+    const c = JSON.parse(localStorage.getItem(KEY_COPIA));
+    return c && typeof c === "object" ? c : null;
+  }catch(e){ return null; }
+}
+
+function guardarCopiaCadastros(){
+  try{
+    localStorage.setItem(KEY_COPIA,JSON.stringify({
+      obras,empresas:empresasSalvas,profissoes:profissoesSalvas
+    }));
+  }catch(e){ console.warn("Cópia dos cadastros não gravada",e); }
+}
+
+async function recuperarCadastros(){
+  if(usarLocalStorage) return;
+  const c = lerCopiaCadastros();
+  const lista = x=>Array.isArray(x) ? x : [];
+  let mudou = false;
+
+  if(c){
+    if(!obras.length && lista(c.obras).length){ obras = c.obras; mudou = true; }
+    if(!empresasSalvas.length && lista(c.empresas).length){ empresasSalvas = c.empresas; mudou = true; }
+    if(!profissoesSalvas.length && lista(c.profissoes).length){ profissoesSalvas = c.profissoes; mudou = true; }
+  }else{
+    // Primeira vez nesta versão: remonta listas vazias pelos relatórios salvos.
+    const semObras = !obras.length;
+    const semTipo = t=>!empresasSalvas.some(e=>e.tipo===t);
+    const semEmp = semTipo("empreiteiro"), semSub = semTipo("subempreiteiro");
+    relatorios.forEach(r=>{
+      if(semObras && r.obraId && r.obra && !obras.some(o=>o.id===r.obraId)){
+        obras.push({id:r.obraId,nome:r.obra}); mudou = true;
+      }
+      if(semEmp && registrarEmpresa(empresasSalvas,"empreiteiro",r.empreiteiro,r.respEmpreiteiro)) mudou = true;
+      if(semSub && registrarEmpresa(empresasSalvas,"subempreiteiro",r.subempreiteiro,r.respSub)) mudou = true;
+    });
+  }
+
+  if(mudou){
+    try{ await gravar(); }catch(e){ console.error(e); }
+  }else{
+    guardarCopiaCadastros();
+  }
+}
+
+// Ao voltar para o app, mostra o que foi cadastrado em outra janela.
+document.addEventListener("visibilitychange",async()=>{
+  if(document.visibilityState !== "visible" || !dadosCarregados || usarLocalStorage) return;
+  try{
+    const rev = await idbLer(KEY_REV);
+    if(rev === undefined || rev === revConhecida) return;
+    await gravar();
+    renderizarSelecaoEmpresas();
+    atualizarSugestoesProfissionais();
+    atualizar();
+  }catch(e){ console.warn(e); }
+});
+
+/*
+  Identificação do diário (obra, turno, empresas e responsável): fica salva
+  enquanto é preenchida e volta pronta no próximo relatório.
+*/
+const KEY_IDENT = "agx_identificacao_v1";
+const CAMPOS_IDENT = ["diarioObra","turno","empreiteiro","respEmpreiteiro",
+  "subempreiteiro","respSub","fiscal","funcao"];
+
+function guardarIdentificacao(){
+  const d = {};
+  CAMPOS_IDENT.forEach(id=>{ d[id] = el(id).value; });
+  try{ localStorage.setItem(KEY_IDENT,JSON.stringify(d)); }catch(e){}
+}
+
+function aplicarIdentificacao(){
+  let d = null;
+  try{ d = JSON.parse(localStorage.getItem(KEY_IDENT)); }catch(e){}
+  const u = relatorios[relatorios.length-1];
+  if(!d && u) d = {...u,diarioObra:u.obraId};
+  if(!d) return;
+
+  CAMPOS_IDENT.forEach(id=>{
+    if(typeof d[id] !== "string") return;
+    const campo = el(id);
+    if(campo.tagName === "SELECT" && ![...campo.options].some(o=>o.value===d[id])) return;
+    campo.value = d[id];
+  });
+  sincronizarSelecaoEmpresa("empreiteiro");
+  sincronizarSelecaoEmpresa("subempreiteiro");
+}
+
+["input","change"].forEach(ev=>el("formDiario").addEventListener(ev,e=>{
+  if(relatorioEmEdicao || !dadosCarregados) return;
+  if(CAMPOS_IDENT.includes(e.target.id) || /^sel_/.test(e.target.id)) guardarIdentificacao();
+}));
 
 let fotosAtuais = [];
 let efetivoAtual = [];
@@ -1127,12 +1309,8 @@ async function gravar(){
   }
 
   if(!usarLocalStorage){
-    await idbGravar({
-      [KEY_OBRAS]:obras,
-      [KEY_REL]:relatorios,
-      [KEY_PROFISSIONAIS]:profissoesSalvas,
-      [KEY_EMPRESAS]:empresasSalvas
-    });
+    await idbGravarTudo();
+    guardarCopiaCadastros();
     marcarCadastrosPendentes();
     return;
   }
@@ -1575,6 +1753,12 @@ function escolherEmpresa(tipo,valor){
     el(c.resp).value = "";
     el("sel_"+tipo).value = "";
     el(c.nome).focus();
+    return;
+  }
+
+  if(!valor){
+    el(c.nome).value = "";
+    el(c.resp).value = "";
     return;
   }
 
@@ -2137,6 +2321,7 @@ el("formDiario").addEventListener("submit",async e=>{
   }
 
   const foiEdicao = !!original;
+  if(!foiEdicao) guardarIdentificacao();
   relatorioEmEdicao = null;
   modoEdicaoRelatorio(null);
 
@@ -2155,6 +2340,7 @@ el("formDiario").addEventListener("submit",async e=>{
   mostrarFotos();
   renderizarSelecaoEmpresas();
   atualizar();
+  aplicarIdentificacao();
 
   const msgDrive = await enviarAposSalvar(rel.id);
 
@@ -2316,7 +2502,8 @@ el("formDiario").addEventListener("reset",()=>{
     return;
   }
 
-  if(relatorioEmEdicao){
+  const saiuDaEdicao = !!relatorioEmEdicao;
+  if(saiuDaEdicao){
     relatorioEmEdicao = null;
     modoEdicaoRelatorio(null);
   }
@@ -2331,6 +2518,7 @@ el("formDiario").addEventListener("reset",()=>{
     sincronizarSelecaoEmpresa("empreiteiro");
     sincronizarSelecaoEmpresa("subempreiteiro");
     atualizar();
+    if(saiuDaEdicao) aplicarIdentificacao();
   },0);
 });
 
@@ -2748,21 +2936,7 @@ async function restaurarBackup(){
 
   // PDF salvo no Drive pelo app: traz o relatório de volta, editável.
   if(/\.pdf$/i.test(arquivo.name || "") || arquivo.type === "application/pdf"){
-    try{
-      const pacote = lerPdfRelatorio(await arquivo.arrayBuffer());
-      if(!pacote || !pacote.relatorio || !pacote.relatorio.id){
-        alert("Este PDF não foi gerado pelo app AGX (ou é de uma versão antiga). Não há dados para restaurar nele.");
-        return;
-      }
-      const relImp = {...pacote.relatorio,compartilhadoEm:new Date().toISOString()};
-      const n = await importarRelatorios([relImp], pacote.obra ? [pacote.obra] : []);
-      campo.value = "";
-      alert(n ? "Relatório importado do PDF. Ele já aparece em Relatórios e pode ser editado." : "Este relatório já estava no aparelho, na mesma versão ou mais nova.");
-      abrir("historico",document.querySelectorAll("nav button")[3]);
-    }catch(e){
-      console.error(e);
-      alert("Não foi possível ler este PDF.");
-    }
+    if(await abrirPdfParaEditar(arquivo)) campo.value = "";
     return;
   }
 
@@ -2922,6 +3096,7 @@ carregarDados()
     atualizarSugestoesProfissionais();
     renderizarSelecaoEmpresas();
     atualizar();
+    if(!relatorioEmEdicao) aplicarIdentificacao();
     renderDrive();
     mostrarAvisos();
   });
@@ -3966,6 +4141,77 @@ function lerPdfRelatorio(buffer){
 
   return pacote;
 }
+
+// Abre um PDF feito pelo app direto na tela de edição.
+async function abrirPdfParaEditar(arquivo){
+  if(!dadosCarregados){
+    alert("Aguarde alguns segundos: o app ainda está carregando os dados.");
+    return false;
+  }
+
+  let pacote = null;
+  try{
+    pacote = lerPdfRelatorio(await arquivo.arrayBuffer());
+  }catch(e){
+    console.error(e);
+    alert("Não foi possível ler este PDF. O arquivo pode estar incompleto: baixe de novo e tente outra vez.");
+    return false;
+  }
+
+  const idOk = v=>/^[\w-]+$/.test(String(v ?? ""));
+  let rel = pacote && pacote.relatorio;
+
+  if(!rel || !idOk(rel.id) || (rel.obraId && !idOk(rel.obraId))){
+    alert(
+      "Este PDF não tem os dados para edição.\n\n" +
+      "Só abrem para editar os PDFs criados pelos botões \"Compartilhar PDF\" ou \"Baixar PDF\" do app. " +
+      "PDF salvo pelo botão Imprimir, escaneado ou de outro programa não abre."
+    );
+    return false;
+  }
+
+  rel = {...rel,compartilhadoEm:new Date().toISOString()};
+
+  // Obra recadastrada com o mesmo nome: usa a que já existe, sem duplicar.
+  let obraPdf = pacote.obra && idOk(pacote.obra.id) ? pacote.obra : null;
+  if(!obras.some(o=>o.id===rel.obraId)){
+    const igual = obras.find(o=>chaveNome(o.nome)===chaveNome(rel.obra));
+    if(igual){
+      rel.obraId = igual.id;
+      obraPdf = null;
+    }
+  }
+
+  // Empresas do relatório que não estiverem na lista voltam para ela.
+  const empresasPdf = [
+    {tipo:"empreiteiro",nome:rel.empreiteiro,responsavel:rel.respEmpreiteiro},
+    {tipo:"subempreiteiro",nome:rel.subempreiteiro,responsavel:rel.respSub}
+  ].filter(x=>typeof x.nome === "string" && x.nome.trim() &&
+    !empresasSalvas.some(e=>e.tipo===x.tipo && chaveNome(e.nome)===chaveNome(x.nome)));
+
+  const local = relatorios.find(r=>r.id===rel.id);
+  const localMaisNovo = local && marcaTempo(local) > marcaTempo(rel);
+
+  try{
+    await importarRelatorios([rel],obraPdf ? [obraPdf] : [],[],empresasPdf);
+  }catch(e){
+    console.error(e);
+    alert("Não foi possível guardar o relatório neste aparelho. O armazenamento pode estar cheio.");
+    return false;
+  }
+
+  if(localMaisNovo){
+    alert("Este relatório já está no aparelho em uma versão mais nova que a do PDF. Vou abrir a mais nova.");
+  }
+  editarRelatorio(rel.id);
+  return true;
+}
+
+el("arquivoPdfEditar").addEventListener("change",async e=>{
+  const arquivo = e.target.files[0];
+  if(arquivo) await abrirPdfParaEditar(arquivo);
+  e.target.value = "";
+});
 
 async function baixarPdf(id){
   const r = relatorios.find(x=>x.id===id);
